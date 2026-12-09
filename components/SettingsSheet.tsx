@@ -150,8 +150,9 @@ export function SettingsSheet({
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={styles.overlay} onPress={onClose}>
-        <Animated.View style={[styles.sheet, { transform: [{ translateY }] }]} onStartShouldSetResponder={() => true}>
+      <View style={styles.overlay}>
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
+        <Animated.View style={[styles.sheet, { transform: [{ translateY }] }]}>
           <View {...panResponder.panHandlers}>
             <View style={styles.handle} />
             <Text style={styles.title}>Settings</Text>
@@ -217,7 +218,7 @@ export function SettingsSheet({
             </Pressable>
           </View>
         </Animated.View>
-      </Pressable>
+      </View>
       <DialogHost />
     </Modal>
   );

@@ -186,7 +186,7 @@ export default function HomeScreen() {
   const username = profile?.username || '';
 
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+    <SafeAreaView style={styles.container} edges={['top']}>
       <FlatList
         data={feedItems}
         keyExtractor={(item) => item.id}

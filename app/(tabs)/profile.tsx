@@ -127,7 +127,7 @@ export default function ProfileScreen() {
   const progressPercent = getProgressToNextRank(totalPoints);
 
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+    <SafeAreaView style={styles.container} edges={['top']}>
       <View style={styles.header}>
         <Text style={styles.headerTitle}>Profile</Text>
         <Pressable style={styles.settingsButton} onPress={() => setSettingsVisible(true)} hitSlop={8}>

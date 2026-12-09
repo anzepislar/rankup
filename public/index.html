@@ -29,6 +29,27 @@
         display: flex;
         height: 100%;
         flex: 1;
+        /* Keep the app clear of the notch / Dynamic Island and the home indicator. Done in CSS because
+           the safe-area JS measurement reports 0 in the installed iPhone app. The library subtracts this
+           padding from its own insets, so nothing is padded twice where the measurement does work. */
+        box-sizing: border-box;
+        padding-top: env(safe-area-inset-top);
+        padding-bottom: env(safe-area-inset-bottom);
+      }
+      /* Strip behind the home indicator matches the tab bar; strip behind the status bar matches the page. */
+      html {
+        background: linear-gradient(to bottom, #1a1f2e 50%, #111827 50%);
+      }
+      body {
+        background: transparent;
+      }
+      /* Installed app (no browser bars): with the translucent status bar, iOS makes 100% one status bar
+         shorter than the screen, leaving an empty strip at the bottom. 100vh is the full screen here. */
+      @media (display-mode: standalone) {
+        html,
+        body {
+          height: 100vh;
+        }
       }
     </style>
   </head>

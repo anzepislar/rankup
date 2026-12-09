@@ -116,8 +116,9 @@ export function NotificationsSheet({ visible, onClose, userId, onRequestsChanged
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={styles.overlay} onPress={onClose}>
-        <Animated.View style={[styles.sheet, { transform: [{ translateY }] }]} onStartShouldSetResponder={() => true}>
+      <View style={styles.overlay}>
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
+        <Animated.View style={[styles.sheet, { transform: [{ translateY }] }]}>
           <View {...panResponder.panHandlers}>
             <View style={styles.handle} />
             <Text style={styles.title}>Notifications</Text>
@@ -161,7 +162,7 @@ export function NotificationsSheet({ visible, onClose, userId, onRequestsChanged
             )}
           </View>
         </Animated.View>
-      </Pressable>
+      </View>
     </Modal>
   );
 }

@@ -46,7 +46,7 @@ async function createSessionFromUrl(url: string) {
   return data.session;
 }
 
-async function resolvePostAuthDestination(
+export async function resolvePostAuthDestination(
   userId: string
 ): Promise<'/(onboarding)/profile-setup' | '/(tabs)/home'> {
   const { data: profile } = await supabase.from('profiles').select('username').eq('id', userId).maybeSingle();

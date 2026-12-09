@@ -255,7 +255,7 @@ export default function RanksScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+    <SafeAreaView style={styles.container} edges={['top']}>
       <View style={styles.header}>
         <Text style={styles.headerTitle}>Ranks</Text>
         <Pressable style={styles.addFriendButton} onPress={() => setAddFriendsVisible(true)}>

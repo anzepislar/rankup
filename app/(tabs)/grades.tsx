@@ -88,7 +88,7 @@ export default function GradesScreen() {
   const isEmpty = !loading && subjects.length === 0;
 
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+    <SafeAreaView style={styles.container} edges={['top']}>
       <View style={styles.header}>
         <Text style={styles.headerTitle}>My Grades</Text>
         <Pressable style={styles.addButton} onPress={open}>

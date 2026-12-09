@@ -160,10 +160,10 @@ export function AddFriendsSheet({ visible, onClose }: AddFriendsSheetProps) {
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <Pressable style={styles.overlay} onPress={onClose}>
+        <View style={styles.overlay}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
           <Animated.View
             style={[styles.sheet, { maxHeight: '75%' }, { transform: [{ translateY }] }]}
-            onStartShouldSetResponder={() => true}
           >
             <View {...panResponder.panHandlers}>
               <View style={styles.handle} />
@@ -231,7 +231,7 @@ export function AddFriendsSheet({ visible, onClose }: AddFriendsSheetProps) {
               }
             />
           </Animated.View>
-        </Pressable>
+        </View>
       </KeyboardAvoidingView>
     </Modal>
   );

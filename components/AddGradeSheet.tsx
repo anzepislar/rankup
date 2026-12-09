@@ -184,10 +184,10 @@ export function AddGradeSheet({ visible, onClose, onSaved }: AddGradeSheetProps)
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <Pressable style={styles.overlay} onPress={onClose}>
+        <View style={styles.overlay}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
           <Animated.View
             style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 24) }, { transform: [{ translateY }] }]}
-            onStartShouldSetResponder={() => true}
           >
             <View {...panResponder.panHandlers}>
               <View style={styles.handle} />
@@ -263,7 +263,7 @@ export function AddGradeSheet({ visible, onClose, onSaved }: AddGradeSheetProps)
               </Pressable>
             </View>
           </Animated.View>
-        </Pressable>
+        </View>
       </KeyboardAvoidingView>
     </Modal>
   );
