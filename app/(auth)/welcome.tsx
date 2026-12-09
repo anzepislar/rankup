@@ -6,6 +6,7 @@ import Svg, { Path } from 'react-native-svg';
 import { colors } from '../../constants/colors';
 import { RANKS } from '../../constants/ranks';
 import { SHIELD_PATH, ShieldIcon, StarIcon } from '../../components/icons';
+import { InstallPrompt } from '../../components/InstallPrompt';
 
 const legendRank = RANKS[RANKS.length - 1];
 
@@ -46,6 +47,8 @@ export default function WelcomeScreen() {
       <View style={styles.middle}>
         <LegendBadge />
       </View>
+
+      <InstallPrompt style={styles.installPrompt} />
 
       <View style={styles.buttons}>
         <Pressable style={styles.primaryButton} onPress={() => router.push('/(auth)/signup')}>
@@ -138,6 +141,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 4,
     marginTop: 4,
+  },
+  installPrompt: {
+    marginBottom: 16,
   },
   buttons: {
     marginBottom: 8,

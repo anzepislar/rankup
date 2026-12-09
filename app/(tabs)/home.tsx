@@ -17,6 +17,7 @@ import { FeedItem } from '../../components/FeedItem';
 import { NotificationsSheet } from '../../components/NotificationsSheet';
 import { RankBadge } from '../../components/RankBadge';
 import { BellIcon } from '../../components/icons';
+import { InstallPrompt } from '../../components/InstallPrompt';
 import { FeedActivity, Grade } from '../../types';
 
 interface FeedRow {
@@ -250,6 +251,8 @@ export default function HomeScreen() {
               </Pressable>
             </View>
 
+            <InstallPrompt style={styles.installPrompt} />
+
             <View style={styles.sectionHeader}>
               <Text style={styles.sectionTitle}>Friend Activity</Text>
               <Text style={styles.seeAll}>See all</Text>
@@ -400,6 +403,9 @@ const styles = StyleSheet.create({
     fontFamily: 'Inter_600SemiBold',
     fontSize: 12,
     color: colors.primary,
+  },
+  installPrompt: {
+    marginTop: 16,
   },
   sectionHeader: {
     marginTop: 28,

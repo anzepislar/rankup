@@ -65,6 +65,17 @@
         }
       }
     </style>
+    <script>
+      // Chrome's install event can fire before the app's code loads; keep it for components/InstallPrompt.tsx.
+      window.addEventListener('beforeinstallprompt', function (event) {
+        event.preventDefault();
+        window.__installPrompt = event;
+        window.dispatchEvent(new Event('installpromptready'));
+      });
+      window.addEventListener('appinstalled', function () {
+        window.__installPrompt = null;
+      });
+    </script>
   </head>
 
   <body>
