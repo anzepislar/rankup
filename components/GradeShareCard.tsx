@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Dimensions, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import ViewShot, { type ViewShotRef } from 'react-native-view-shot';
@@ -94,6 +94,21 @@ export function GradeShareModal({ visible, onClose, ...cardProps }: GradeShareMo
   const viewShotRef = useRef<ViewShotRef>(null);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const capturedUri = useRef<string | null>(null);
+
+  // Capture the card as soon as it's on screen. Browsers only allow navigator.share() right after a tap,
+  // and rendering the card on web (html2canvas) after the tap took long enough to lose that permission.
+  useEffect(() => {
+    capturedUri.current = null;
+    if (!visible) {
+      return;
+    }
+    // ponytail: fixed delay for layout/fonts to settle; captureCard() still captures on demand if this hasn't run.
+    const timer = setTimeout(() => {
+      viewShotRef.current?.capture?.().then((uri) => (capturedUri.current = uri), () => {});
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [visible, cardProps.grade, cardProps.subject]);
 
   function showToast(message: string) {
     setToast(message);
@@ -101,6 +116,9 @@ export function GradeShareModal({ visible, onClose, ...cardProps }: GradeShareMo
   }
 
   async function captureCard(): Promise<string | null> {
+    if (capturedUri.current) {
+      return capturedUri.current;
+    }
     try {
       const uri = await viewShotRef.current?.capture();
       return uri ?? null;
@@ -152,10 +170,6 @@ export function GradeShareModal({ visible, onClose, ...cardProps }: GradeShareMo
     }
   }
 
-  function handleInstagramShare() {
-    showToast('Coming soon');
-  }
-
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <SafeAreaView style={styles.overlay} edges={['top', 'bottom']}>
@@ -180,9 +194,10 @@ export function GradeShareModal({ visible, onClose, ...cardProps }: GradeShareMo
             <Text style={styles.actionText}>Save to Camera Roll</Text>
           </Pressable>
 
-          <Pressable style={styles.actionButton} onPress={handleInstagramShare}>
-            <InstagramIcon size={20} color="rgba(255,255,255,0.4)" />
-            <Text style={[styles.actionText, styles.actionTextDisabled]}>Share to Instagram Story</Text>
+          {/* Opens the system share sheet; Instagram there offers Story, Feed or Message. */}
+          <Pressable style={styles.actionButton} onPress={handleShare} disabled={busy}>
+            <InstagramIcon size={20} color={colors.textPrimary} />
+            <Text style={styles.actionText}>Share to Instagram Story</Text>
           </Pressable>
 
           <Pressable style={styles.cancelButton} onPress={onClose}>
@@ -389,9 +404,6 @@ const styles = StyleSheet.create({
     fontFamily: 'Inter_700Bold',
     fontSize: 15,
     color: colors.textPrimary,
-  },
-  actionTextDisabled: {
-    color: 'rgba(255,255,255,0.4)',
   },
   cancelButton: {
     marginTop: 4,

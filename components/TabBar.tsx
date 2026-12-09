@@ -1,5 +1,5 @@
 import { ReactElement } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
 
 import { colors } from '../constants/colors';
@@ -61,6 +61,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.navy,
     borderTopWidth: 1,
     borderTopColor: colors.border,
+    // Web: a drag starting on the bar would move the whole page (iOS Safari); taps still work.
+    ...(Platform.OS === 'web' ? ({ touchAction: 'none' } as object) : null),
   },
   row: {
     flex: 1,

@@ -10,6 +10,7 @@ import { average, tierColorForAverage, weeklyTrend } from '../../lib/gradeStats'
 import { formatShortDate } from '../../lib/time';
 import { useAddGradeSheet } from '../../lib/addGradeSheetContext';
 import { TrendBadge } from '../../components/TrendBadge';
+import { AddGradeSheet } from '../../components/AddGradeSheet';
 import { ChevronLeftIcon } from '../../components/icons';
 import { Grade } from '../../types';
 
@@ -23,7 +24,9 @@ interface GradeRow {
 export default function SubjectDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
-  const { refreshKey } = useAddGradeSheet();
+  const { refreshKey, notifySaved } = useAddGradeSheet();
+  const [editing, setEditing] = useState<GradeRow | null>(null);
+  const [editOpen, setEditOpen] = useState(false);
 
   const [subjectName, setSubjectName] = useState('');
   const [grades, setGrades] = useState<GradeRow[]>([]);
@@ -89,7 +92,10 @@ export default function SubjectDetailScreen() {
           <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={colors.primary} />
         }
         renderItem={({ item }) => (
-          <View style={styles.gradeRow}>
+          <Pressable style={styles.gradeRow} onPress={() => {
+              setEditing(item);
+              setEditOpen(true);
+            }}>
             <Text style={styles.dateText}>{formatShortDate(item.createdAt)}</Text>
             <Text style={[styles.gradeNumber, { color: GRADE_COLORS[item.grade] }]}>{item.grade}</Text>
             {item.note ? (
@@ -99,7 +105,7 @@ export default function SubjectDetailScreen() {
             ) : (
               <View style={styles.noteSpacer} />
             )}
-          </View>
+          </Pressable>
         )}
         ListHeaderComponent={
           <View style={styles.averageCard}>
@@ -128,6 +134,19 @@ export default function SubjectDetailScreen() {
             </View>
           )
         }
+      />
+
+      <AddGradeSheet
+        visible={editOpen}
+        onClose={() => setEditOpen(false)}
+        edit={editing ? { id: editing.id, subject: subjectName, grade: editing.grade, note: editing.note } : undefined}
+        onChanged={(deleted) => {
+          // Deleting the last grade also deletes the subject.
+          if (deleted && grades.length === 1) {
+            router.back();
+          }
+          notifySaved();
+        }}
       />
     </SafeAreaView>
   );

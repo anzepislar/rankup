@@ -4,7 +4,7 @@
   <head>
     <meta charset="utf-8" />
     <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, shrink-to-fit=no, viewport-fit=cover" />
     <title>%WEB_TITLE%</title>
     <link rel="manifest" href="/manifest.json" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
@@ -20,9 +20,18 @@
         height: 100%;
         background-color: #1a1f2e;
       }
-      /* These styles disable body scrolling if you are using <ScrollView> */
+      /* Behave like an app, not a web page: the page itself never scrolls, bounces or zooms; only the
+         app's own lists scroll. maximum-scale=1 in the viewport tag stops iOS zooming into text fields
+         (it does that for text under 16px and doesn't zoom back out); touch-action stops double-tap zoom. */
+      html,
       body {
         overflow: hidden;
+        overscroll-behavior: none;
+        touch-action: manipulation;
+      }
+      body {
+        position: fixed;
+        inset: 0;
       }
       /* These styles make the root element full-height */
       #root {
@@ -33,6 +42,7 @@
            the safe-area JS measurement reports 0 in the installed iPhone app. The library subtracts this
            padding from its own insets, so nothing is padded twice where the measurement does work. */
         box-sizing: border-box;
+        overflow: hidden;
         padding-top: env(safe-area-inset-top);
         padding-bottom: env(safe-area-inset-bottom);
       }
@@ -70,6 +80,12 @@
       }
     </style>
     <script>
+      // iOS scrolls the page up to make room for the keyboard and sometimes leaves it there; put it back.
+      window.addEventListener('focusout', function () {
+        setTimeout(function () {
+          if (!document.activeElement || document.activeElement === document.body) window.scrollTo(0, 0);
+        }, 50);
+      });
       // Chrome's install event can fire before the app's code loads; keep it for components/InstallPrompt.tsx.
       window.addEventListener('beforeinstallprompt', function (event) {
         event.preventDefault();

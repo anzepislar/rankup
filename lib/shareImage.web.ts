@@ -14,9 +14,18 @@ export async function saveImage(uri: string): Promise<string> {
   return 'Image downloaded';
 }
 
+// Synchronous on purpose: any await before navigator.share() can use up the tap's permission (Safari).
+function dataUriToFile(uri: string): File {
+  const bytes = atob(uri.slice(uri.indexOf(',') + 1));
+  const array = new Uint8Array(bytes.length);
+  for (let i = 0; i < bytes.length; i++) {
+    array[i] = bytes.charCodeAt(i);
+  }
+  return new File([array], FILE_NAME, { type: 'image/png' });
+}
+
 export async function shareImage(uri: string): Promise<string | null> {
-  const blob = await (await fetch(uri)).blob();
-  const file = new File([blob], FILE_NAME, { type: 'image/png' });
+  const file = dataUriToFile(uri);
 
   if (navigator.canShare?.({ files: [file] })) {
     try {

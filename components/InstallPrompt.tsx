@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
+import { useRouter } from 'expo-router';
 import { Platform, Pressable, StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
 
 import { colors } from '../constants/colors';
-import { CloseIcon, DownloadIcon, IosShareIcon } from './icons';
+import { CloseIcon, DownloadIcon } from './icons';
 
 // Web only: invites visitors to install RankUp as an app. Hidden in the installed app and the phone app.
 // Android/Chrome: Chrome's install event is caught early by an inline script in public/index.html
 // (it can fire before this screen's code loads) and kept in window.__installPrompt.
-// iPhone/iPad: Safari has no install prompt, so explain "Share → Add to Home Screen".
+// iPhone/iPad: Safari has no install prompt, so Install opens the step-by-step guide (app/install.tsx).
 
 interface InstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -22,7 +23,7 @@ declare global {
 
 const DISMISSED_KEY = 'rankup-install-prompt-dismissed';
 
-function isInstalled(): boolean {
+export function isInstalled(): boolean {
   return (
     window.matchMedia('(display-mode: standalone)').matches ||
     (navigator as Navigator & { standalone?: boolean }).standalone === true
@@ -35,6 +36,7 @@ function isIos(): boolean {
 }
 
 export function InstallPrompt({ style }: { style?: StyleProp<ViewStyle> }) {
+  const router = useRouter();
   const [mode, setMode] = useState<'install' | 'ios' | null>(null);
 
   useEffect(() => {
@@ -68,6 +70,11 @@ export function InstallPrompt({ style }: { style?: StyleProp<ViewStyle> }) {
   }
 
   async function install() {
+    if (mode === 'ios') {
+      router.push('/install');
+      return;
+    }
+
     const prompt = window.__installPrompt;
 
     if (!prompt) {
@@ -84,21 +91,13 @@ export function InstallPrompt({ style }: { style?: StyleProp<ViewStyle> }) {
     <View style={[styles.card, style]}>
       <View style={styles.textColumn}>
         <Text style={styles.title}>Get the RankUp app</Text>
-        {mode === 'ios' ? (
-          <Text style={styles.body}>
-            Tap <IosShareIcon size={14} /> Share in Safari, then “Add to Home Screen”. You’ll get notifications too.
-          </Text>
-        ) : (
-          <Text style={styles.body}>Install it on your device for full screen and notifications.</Text>
-        )}
+        <Text style={styles.body}>Install it on your device for full screen and notifications.</Text>
       </View>
 
-      {mode === 'install' ? (
-        <Pressable style={styles.installButton} onPress={install}>
-          <DownloadIcon size={16} />
-          <Text style={styles.installText}>Install</Text>
-        </Pressable>
-      ) : null}
+      <Pressable style={styles.installButton} onPress={install}>
+        <DownloadIcon size={16} />
+        <Text style={styles.installText}>Install</Text>
+      </Pressable>
 
       <Pressable onPress={dismiss} hitSlop={10} accessibilityLabel="Dismiss">
         <CloseIcon size={18} color={colors.textMuted} />

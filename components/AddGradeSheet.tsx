@@ -17,6 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '../constants/colors';
 import { getRankGlowColor } from '../constants/ranks';
 import { supabase } from '../lib/supabase';
+import { confirmAction, DialogHost } from '../lib/dialog';
 import { logError } from '../lib/telemetry';
 import { formatShortDate } from '../lib/time';
 import { GradeShareCardProps } from './GradeShareCard';
@@ -38,10 +39,13 @@ const GRADE_LABELS: Record<Grade, string> = {
 interface AddGradeSheetProps {
   visible: boolean;
   onClose: () => void;
-  onSaved: (shareData: GradeShareCardProps, rankUpData: RankUpData | null) => void;
+  onSaved?: (shareData: GradeShareCardProps, rankUpData: RankUpData | null) => void;
+  // Edit mode: prefilled with this grade; Save updates it, Delete removes it. onChanged runs after either.
+  edit?: { id: string; subject: string; grade: Grade; note: string | null };
+  onChanged?: (deleted: boolean) => void;
 }
 
-export function AddGradeSheet({ visible, onClose, onSaved }: AddGradeSheetProps) {
+export function AddGradeSheet({ visible, onClose, onSaved, edit, onChanged }: AddGradeSheetProps) {
   const insets = useSafeAreaInsets();
   const translateY = useRef(new Animated.Value(0)).current;
 
@@ -60,9 +64,9 @@ export function AddGradeSheet({ visible, onClose, onSaved }: AddGradeSheetProps)
       return;
     }
 
-    setSubjectText('');
-    setSelectedGrade(null);
-    setNote('');
+    setSubjectText(edit?.subject ?? '');
+    setSelectedGrade(edit?.grade ?? null);
+    setNote(edit?.note ?? '');
     setErrorMessage(null);
     translateY.setValue(0);
 
@@ -93,8 +97,10 @@ export function AddGradeSheet({ visible, onClose, onSaved }: AddGradeSheetProps)
       setUsername(profileData?.username || '');
     }
 
-    loadSubjects();
-  }, [visible, translateY]);
+    if (!edit) {
+      loadSubjects();
+    }
+  }, [visible, translateY, edit]);
 
   const panResponder = useRef(
     PanResponder.create({
@@ -126,7 +132,39 @@ export function AddGradeSheet({ visible, onClose, onSaved }: AddGradeSheetProps)
     setSubjectFocused(false);
   }
 
+  async function runEdit(deleting: boolean) {
+    if (!edit || !selectedGrade) {
+      return;
+    }
+
+    if (deleting && !(await confirmAction('Delete grade?', 'Points and rank are recalculated.', 'Delete', true))) {
+      return;
+    }
+
+    setSaving(true);
+    setErrorMessage(null);
+
+    const { error } = deleting
+      ? await supabase.rpc('delete_grade', { p_grade_id: edit.id })
+      : await supabase.rpc('update_grade', { p_grade_id: edit.id, p_grade: selectedGrade, p_note: note.trim() || null });
+
+    setSaving(false);
+
+    if (error) {
+      logError(error, deleting ? 'delete grade' : 'update grade');
+      setErrorMessage(error.message || 'Something went wrong. Please try again.');
+      return;
+    }
+
+    onChanged?.(deleting);
+    onClose();
+  }
+
   async function handleSave() {
+    if (edit) {
+      return runEdit(false);
+    }
+
     if (!trimmedSubject || !selectedGrade || !userId) {
       return;
     }
@@ -163,7 +201,7 @@ export function AddGradeSheet({ visible, onClose, onSaved }: AddGradeSheetProps)
           : null;
 
       setSaving(false);
-      onSaved(
+      onSaved?.(
         {
           grade: selectedGrade,
           subject: trimmedSubject,
@@ -194,7 +232,7 @@ export function AddGradeSheet({ visible, onClose, onSaved }: AddGradeSheetProps)
           >
             <View {...panResponder.panHandlers}>
               <View style={styles.handle} />
-              <Text style={styles.title}>Add Grade</Text>
+              <Text style={styles.title}>{edit ? 'Edit Grade' : 'Add Grade'}</Text>
               <View style={styles.divider} />
             </View>
 
@@ -207,6 +245,7 @@ export function AddGradeSheet({ visible, onClose, onSaved }: AddGradeSheetProps)
                   placeholderTextColor={colors.textMuted}
                   value={subjectText}
                   onChangeText={setSubjectText}
+                  editable={!edit}
                   onFocus={() => setSubjectFocused(true)}
                   onBlur={() => setTimeout(() => setSubjectFocused(false), 150)}
                 />
@@ -264,10 +303,18 @@ export function AddGradeSheet({ visible, onClose, onSaved }: AddGradeSheetProps)
                   <Text style={styles.saveButtonText}>Save Grade</Text>
                 )}
               </Pressable>
+
+              {edit ? (
+                <Pressable style={styles.deleteButton} onPress={() => runEdit(true)} disabled={saving}>
+                  <Text style={styles.deleteButtonText}>Delete Grade</Text>
+                </Pressable>
+              ) : null}
             </View>
           </Animated.View>
         </View>
       </KeyboardAvoidingView>
+      {/* Native modal: the root DialogHost would render underneath it. */}
+      <DialogHost />
     </Modal>
   );
 }
@@ -413,6 +460,17 @@ const styles = StyleSheet.create({
   },
   saveButtonDisabled: {
     opacity: 0.5,
+  },
+  deleteButton: {
+    marginTop: 12,
+    height: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  deleteButtonText: {
+    fontFamily: 'Inter_600SemiBold',
+    fontSize: 15,
+    color: colors.error,
   },
   saveButtonText: {
     fontFamily: 'Inter_700Bold',
