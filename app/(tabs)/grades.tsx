@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
-import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 
 import { colors } from '../../constants/colors';
+import { RefreshControl } from '../../components/RefreshControl';
 import { supabase } from '../../lib/supabase';
 import { average, tierColorForAverage, weeklyTrend } from '../../lib/gradeStats';
 import { formatLastUpdated } from '../../lib/time';

@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
 
 import { colors } from '../../constants/colors';
+import { RefreshControl } from '../../components/RefreshControl';
 import { GRADE_COLORS, getNextRank, getProgressToNextRank, getRankForPoints } from '../../constants/ranks';
 import { supabase } from '../../lib/supabase';
 import { average } from '../../lib/gradeStats';
@@ -51,6 +52,7 @@ export default function ProfileScreen() {
   const [stats, setStats] = useState<Stats>({ gradeCount: 0, average: 0, friendCount: 0 });
   const [recentGrades, setRecentGrades] = useState<RecentGrade[]>([]);
   const [settingsVisible, setSettingsVisible] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
 
   const loadAll = useCallback(async () => {
     const { data: userData } = await supabase.auth.getUser();
@@ -121,6 +123,12 @@ export default function ProfileScreen() {
     }, [loadAll]),
   );
 
+  async function handleRefresh() {
+    setRefreshing(true);
+    await loadAll();
+    setRefreshing(false);
+  }
+
   const username = profile?.username || '';
   const totalPoints = profile?.totalPoints ?? 0;
   const currentRank = getRankForPoints(totalPoints);
@@ -142,7 +150,12 @@ export default function ProfileScreen() {
           <SkeletonRows count={3} height={72} />
         </View>
       ) : (
-        <ScrollView contentContainerStyle={styles.scrollContent}>
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          refreshControl={
+            <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={colors.primary} />
+          }
+        >
           <View style={styles.profileCard}>
             <View style={styles.avatarWrapper}>
               <View style={[styles.avatarCircle, { backgroundColor: getAvatarColor(username || 'You') }]}>

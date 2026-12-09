@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
-import { FlatList, Image, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import type { RealtimePostgresInsertPayload } from '@supabase/supabase-js';
 
 import { colors } from '../../constants/colors';
+import { RefreshControl } from '../../components/RefreshControl';
 import { getNextRank, getProgressToNextRank, getRankForPoints } from '../../constants/ranks';
 import { supabase } from '../../lib/supabase';
 import { getAvatarColor, getInitials } from '../../lib/avatar';
