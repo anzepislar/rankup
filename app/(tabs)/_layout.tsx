@@ -1,5 +1,7 @@
-import { useState } from 'react';
-import { Tabs } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { Redirect, Tabs } from 'expo-router';
+
+import { supabase } from '../../lib/supabase';
 
 import { TabBar } from '../../components/TabBar';
 import { AddGradeSheet } from '../../components/AddGradeSheet';
@@ -13,6 +15,20 @@ export default function TabsLayout() {
   const { visible, close, notifySaved } = useAddGradeSheet();
   const [shareData, setShareData] = useState<GradeShareCardProps | null>(null);
   const [rankUpData, setRankUpData] = useState<RankUpData | null>(null);
+  const [signedIn, setSignedIn] = useState<boolean | null>(null);
+
+  // Opening a tab URL directly (e.g. /home) without a session goes to the welcome screen.
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => setSignedIn(!!data.session));
+  }, []);
+
+  if (signedIn === null) {
+    return null;
+  }
+
+  if (!signedIn) {
+    return <Redirect href="/(auth)/welcome" />;
+  }
 
   return (
     <>
