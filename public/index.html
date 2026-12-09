@@ -49,6 +49,8 @@
       /* Strip behind the home indicator matches the tab bar; strip behind the status bar matches the page. */
       html {
         background: linear-gradient(to bottom, #1a1f2e 50%, #111827 50%);
+        /* Safari tints its own bars from a plain colour; it can't read the gradient and falls back to white. */
+        background-color: #1a1f2e;
       }
       body {
         background: transparent;

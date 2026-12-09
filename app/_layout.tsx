@@ -1,8 +1,14 @@
 import { useEffect, useRef } from 'react';
 import { Platform } from 'react-native';
-import { ErrorBoundary as RouterErrorBoundary, type ErrorBoundaryProps, Stack, useRouter } from 'expo-router';
+import {
+  DarkTheme,
+  ErrorBoundary as RouterErrorBoundary,
+  type ErrorBoundaryProps,
+  Stack,
+  ThemeProvider,
+  useRouter,
+} from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { DarkTheme, ThemeProvider } from '@react-navigation/native';
 import {
   useFonts,
   Inter_400Regular,
