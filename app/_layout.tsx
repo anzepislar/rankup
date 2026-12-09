@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { AppState, Platform } from 'react-native';
+import { Platform } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import {
@@ -12,12 +12,7 @@ import {
 } from '@expo-google-fonts/inter';
 
 import { supabase } from '../lib/supabase';
-import {
-  addNotificationListeners,
-  DEFAULT_REMINDER_INTERVAL_DAYS,
-  registerForPushNotifications,
-  runSmartEngagementCheck,
-} from '../lib/notifications';
+import { addNotificationListeners, cancelLegacyReminder, registerForPushNotifications } from '../lib/notifications';
 import { registerServiceWorker } from '../lib/webPush';
 import { DialogHost } from '../lib/dialog';
 import { AddGradeSheetProvider } from '../lib/addGradeSheetContext';
@@ -33,23 +28,6 @@ async function isNotificationsEnabledForUser(userId: string): Promise<boolean> {
     .maybeSingle();
 
   return profileData?.notifications_enabled !== false;
-}
-
-async function runEngagementCheckForCurrentUser(): Promise<void> {
-  const { data: userData } = await supabase.auth.getUser();
-  const user = userData.user;
-
-  if (!user) {
-    console.log('[notifications] app foreground check: no signed-in user, skipping');
-    return;
-  }
-
-  if (!(await isNotificationsEnabledForUser(user.id))) {
-    console.log('[notifications] app foreground check: notifications disabled for user, skipping');
-    return;
-  }
-
-  await runSmartEngagementCheck(user.id, DEFAULT_REMINDER_INTERVAL_DAYS);
 }
 
 function NotificationsRouter() {
@@ -72,23 +50,14 @@ function NotificationsRouter() {
       }
 
       await registerForPushNotifications();
-      await runSmartEngagementCheck(user.id, DEFAULT_REMINDER_INTERVAL_DAYS);
     });
 
     return () => subscription.subscription.unsubscribe();
   }, []);
 
+  // The grade reminder is sent by the server now; remove the local one older versions scheduled.
   useEffect(() => {
-    runEngagementCheckForCurrentUser();
-
-    const appStateSubscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active') {
-        console.log('[notifications] app foregrounded — running smart engagement check');
-        runEngagementCheckForCurrentUser();
-      }
-    });
-
-    return () => appStateSubscription.remove();
+    cancelLegacyReminder();
   }, []);
 
   useEffect(() => {

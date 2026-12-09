@@ -1,13 +1,24 @@
-// Sends a push notification about a friend request to every device of the target user:
-// Expo push for the phone app, Web Push for browsers/PWA.
+// Sends push notifications to every device of a user: Expo push for the phone app, Web Push for browsers/PWA.
 //
-// Called by the app: supabase.functions.invoke('send-push', { body: { type, targetUserId } })
-// Secrets: VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT (see supabase/functions/.env.example).
+// Friend notifications, called by the app (user's login token required):
+//   supabase.functions.invoke('send-push', { body: { type: 'friend_request' | 'friend_accepted', targetUserId } })
+// Grade reminders, called daily by pg_cron (migration *_engagement_reminders.sql) with header x-cron-secret:
+//   { type: 'reminders' }
+// Secrets: VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT, CRON_SECRET (see supabase/functions/.env.example).
+// Deployed with verify_jwt off (supabase/config.jsonc): the cron call has no user token, and the friend
+// path checks the token itself below.
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import webpush from 'npm:web-push@3';
 
-type PushType = 'friend_request' | 'friend_accepted';
+type PushType = 'friend_request' | 'friend_accepted' | 'reminders';
+type Message = { title: string; body: string; data: Record<string, unknown> };
+
+const REMINDER: Message = {
+  title: '📚 Time to update your grades!',
+  body: 'Your friends are competing. Don’t fall behind.',
+  data: { type: 'engagement_reminder', url: '/home' },
+};
 
 const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
 
@@ -29,9 +40,77 @@ function json(body: unknown, status = 200): Response {
   });
 }
 
+/** Sends to every device of userId unless they turned notifications off. Returns devices reached. */
+async function sendToUser(userId: string, message: Message): Promise<number> {
+  const [{ data: target }, { data: subscriptions }] = await Promise.all([
+    admin.from('profiles').select('notifications_enabled').eq('id', userId).maybeSingle(),
+    admin.from('push_subscriptions').select('id, kind, token, web_subscription').eq('user_id', userId),
+  ]);
+
+  if (target?.notifications_enabled === false || !subscriptions?.length) {
+    return 0;
+  }
+
+  const { title, body, data } = message;
+  const expoTokens = subscriptions.filter((s) => s.kind === 'expo').map((s) => s.token);
+  const webSubscriptions = subscriptions.filter((s) => s.kind === 'web');
+  const expiredIds: string[] = [];
+
+  // ponytail: Expo "DeviceNotRegistered" tokens aren't cleaned up; read the push receipts if they pile up.
+  if (expoTokens.length) {
+    await fetch('https://exp.host/--/api/v2/push/send', {
+      method: 'POST',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+      body: JSON.stringify(expoTokens.map((to) => ({ to, title, body, data }))),
+    });
+  }
+
+  await Promise.all(
+    webSubscriptions.map(async (subscription) => {
+      try {
+        await webpush.sendNotification(subscription.web_subscription, JSON.stringify({ title, body, data }));
+      } catch (error) {
+        // 404/410: the browser unsubscribed or the subscription expired.
+        const statusCode = (error as { statusCode?: number }).statusCode;
+        if (statusCode === 404 || statusCode === 410) {
+          expiredIds.push(subscription.id);
+        }
+      }
+    })
+  );
+
+  if (expiredIds.length) {
+    await admin.from('push_subscriptions').delete().in('id', expiredIds);
+  }
+
+  return expoTokens.length + webSubscriptions.length - expiredIds.length;
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
+  }
+
+  const { type, targetUserId } = (await req.json().catch(() => ({}))) as {
+    type?: PushType;
+    targetUserId?: string;
+  };
+
+  if (type === 'reminders') {
+    const secret = Deno.env.get('CRON_SECRET');
+
+    if (!secret || req.headers.get('x-cron-secret') !== secret) {
+      return json({ error: 'Forbidden' }, 403);
+    }
+
+    const { data: userIds, error } = await admin.rpc('claim_reminder_recipients');
+
+    if (error) {
+      return json({ error: error.message }, 500);
+    }
+
+    const sent = await Promise.all((userIds as string[]).map((id) => sendToUser(id, REMINDER)));
+    return json({ users: sent.length, sent: sent.reduce((a, b) => a + b, 0) });
   }
 
   // The sender comes from their login token, never from the request body.
@@ -43,11 +122,6 @@ Deno.serve(async (req) => {
   if (!user) {
     return json({ error: 'Not signed in' }, 401);
   }
-
-  const { type, targetUserId } = (await req.json().catch(() => ({}))) as {
-    type?: PushType;
-    targetUserId?: string;
-  };
 
   // Only notify when the matching friends row really exists, so nobody can use this to spam other users.
   const friendRow =
@@ -67,56 +141,13 @@ Deno.serve(async (req) => {
     return json({ error: 'No matching friend request' }, 403);
   }
 
-  const [{ data: sender }, { data: target }, { data: subscriptions }] = await Promise.all([
-    admin.from('profiles').select('username').eq('id', user.id).maybeSingle(),
-    admin.from('profiles').select('notifications_enabled').eq('id', targetUserId).maybeSingle(),
-    admin.from('push_subscriptions').select('id, kind, token, web_subscription').eq('user_id', targetUserId),
-  ]);
-
-  if (target?.notifications_enabled === false || !subscriptions?.length) {
-    return json({ sent: 0 });
-  }
-
+  const { data: sender } = await admin.from('profiles').select('username').eq('id', user.id).maybeSingle();
   const name = sender?.username || 'Someone';
-  const message =
+  const data = { type, from_user_id: user.id, url: type === 'friend_request' ? '/home' : '/ranks' };
+  const message: Message =
     type === 'friend_request'
-      ? { title: 'New Friend Request 👋', body: `${name} wants to be your friends on RankUp`, url: '/home' }
-      : { title: 'Friend Request Accepted! 🎉', body: `${name} accepted your friend request`, url: '/ranks' };
-  const data = { type, from_user_id: user.id, url: message.url };
+      ? { title: 'New Friend Request 👋', body: `${name} wants to be your friends on RankUp`, data }
+      : { title: 'Friend Request Accepted! 🎉', body: `${name} accepted your friend request`, data };
 
-  const expoTokens = subscriptions.filter((s) => s.kind === 'expo').map((s) => s.token);
-  const webSubscriptions = subscriptions.filter((s) => s.kind === 'web');
-  const expiredIds: string[] = [];
-
-  // ponytail: Expo "DeviceNotRegistered" tokens aren't cleaned up; read the push receipts if they pile up.
-  if (expoTokens.length) {
-    await fetch('https://exp.host/--/api/v2/push/send', {
-      method: 'POST',
-      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-      body: JSON.stringify(expoTokens.map((to) => ({ to, title: message.title, body: message.body, data }))),
-    });
-  }
-
-  await Promise.all(
-    webSubscriptions.map(async (subscription) => {
-      try {
-        await webpush.sendNotification(
-          subscription.web_subscription,
-          JSON.stringify({ title: message.title, body: message.body, data })
-        );
-      } catch (error) {
-        // 404/410: the browser unsubscribed or the subscription expired.
-        const statusCode = (error as { statusCode?: number }).statusCode;
-        if (statusCode === 404 || statusCode === 410) {
-          expiredIds.push(subscription.id);
-        }
-      }
-    })
-  );
-
-  if (expiredIds.length) {
-    await admin.from('push_subscriptions').delete().in('id', expiredIds);
-  }
-
-  return json({ sent: expoTokens.length + webSubscriptions.length - expiredIds.length });
+  return json({ sent: await sendToUser(targetUserId, message) });
 });

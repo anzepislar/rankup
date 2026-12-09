@@ -4,8 +4,6 @@
 
 import { getWebPushStatus, subscribeToWebPush, WebPushStatus } from './webPush';
 
-export const DEFAULT_REMINDER_INTERVAL_DAYS = 3;
-
 export async function getNotificationPermissionStatus(): Promise<WebPushStatus> {
   return getWebPushStatus();
 }
@@ -16,11 +14,8 @@ export async function registerForPushNotifications(fromUserAction = false): Prom
   return null;
 }
 
-// Browsers can't schedule local notifications.
-// ponytail: web users get no grade reminder until the server-side cron (ROADMAP Phase 6).
-export async function scheduleDailyReminder(_intervalDays?: number): Promise<void> {}
-export async function cancelDailyReminder(): Promise<void> {}
-export async function runSmartEngagementCheck(_userId: string, _intervalDays?: number): Promise<void> {}
+// Grade reminders come from the server (send-push, daily pg_cron job); browsers never scheduled local ones.
+export async function cancelLegacyReminder(): Promise<void> {}
 
 export type NotificationTapData = { type?: string };
 

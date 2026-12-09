@@ -8,10 +8,7 @@ import { supabase } from './supabase';
 import type { WebPushStatus } from './webPush';
 
 const PERMISSION_ASKED_KEY = 'rankup:notification-permission-asked';
-export const DAILY_REMINDER_IDENTIFIER = 'rankup-engagement-reminder';
-export const DEFAULT_REMINDER_INTERVAL_DAYS = 3;
-export const ENGAGEMENT_REMINDER_TITLE = '📚 Time to update your grades!';
-export const ENGAGEMENT_REMINDER_BODY = 'Your friends are competing. Don’t fall behind.';
+const LEGACY_REMINDER_IDENTIFIER = 'rankup-engagement-reminder';
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -91,100 +88,9 @@ export async function registerForPushNotifications(_fromUserAction = false): Pro
   return token;
 }
 
-function randomEveningTime(): { hour: number; minute: number } {
-  return {
-    hour: 16 + Math.floor(Math.random() * 4),
-    minute: Math.floor(Math.random() * 60),
-  };
-}
-
-export async function scheduleDailyReminder(intervalDays: number = DEFAULT_REMINDER_INTERVAL_DAYS): Promise<void> {
-  await cancelDailyReminder();
-
-  const { hour, minute } = randomEveningTime();
-
-  const target = new Date();
-  target.setHours(hour, minute, 0, 0);
-
-  if (target.getTime() <= Date.now()) {
-    target.setDate(target.getDate() + 1);
-  }
-
-  const msUntilFirstFire = target.getTime() - Date.now() + (intervalDays - 1) * 24 * 60 * 60 * 1000;
-
-  await Notifications.scheduleNotificationAsync({
-    identifier: DAILY_REMINDER_IDENTIFIER,
-    content: {
-      title: ENGAGEMENT_REMINDER_TITLE,
-      body: ENGAGEMENT_REMINDER_BODY,
-      data: { type: 'engagement_reminder' },
-    },
-    trigger: {
-      type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
-      seconds: Math.round(msUntilFirstFire / 1000),
-      repeats: true,
-    },
-  });
-
-  console.log(
-    `[notifications] scheduled engagement reminder — next fire in ~${Math.round(
-      msUntilFirstFire / 1000 / 60 / 60
-    )}h, then every ${intervalDays}d`
-  );
-}
-
-export async function cancelDailyReminder(): Promise<void> {
-  await Notifications.cancelAllScheduledNotificationsAsync();
-  console.log('[notifications] cancelled all scheduled local notifications');
-}
-
-async function fetchLastGradeDate(userId: string): Promise<Date | null> {
-  const { data, error } = await supabase
-    .from('grades')
-    .select('created_at')
-    .eq('user_id', userId)
-    .order('created_at', { ascending: false })
-    .limit(1)
-    .maybeSingle();
-
-  if (error || !data) {
-    return null;
-  }
-
-  return new Date(data.created_at);
-}
-
-export async function runSmartEngagementCheck(
-  userId: string,
-  intervalDays: number = DEFAULT_REMINDER_INTERVAL_DAYS
-): Promise<void> {
-  const lastGradeDate = await fetchLastGradeDate(userId);
-  const windowMs = intervalDays * 24 * 60 * 60 * 1000;
-  const withinWindow = lastGradeDate !== null && Date.now() - lastGradeDate.getTime() < windowMs;
-
-  console.log(
-    `[notifications] smart engagement check — lastGrade: ${
-      lastGradeDate ? lastGradeDate.toISOString() : 'none'
-    }, intervalDays: ${intervalDays}, withinWindow: ${withinWindow}`
-  );
-
-  if (withinWindow) {
-    console.log('[notifications] recent grade found — skipping reminder, rescheduling from today');
-    await cancelDailyReminder();
-    await scheduleDailyReminder(intervalDays);
-    return;
-  }
-
-  const pending = await Notifications.getAllScheduledNotificationsAsync();
-  const alreadyScheduled = pending.some((notification) => notification.identifier === DAILY_REMINDER_IDENTIFIER);
-
-  if (alreadyScheduled) {
-    console.log('[notifications] no recent grade — reminder already scheduled, leaving it as-is');
-    return;
-  }
-
-  console.log('[notifications] no recent grade and none scheduled — ensuring reminder is scheduled');
-  await scheduleDailyReminder(intervalDays);
+/** Older app versions scheduled a repeating local grade reminder; the server sends it now (send-push). */
+export async function cancelLegacyReminder(): Promise<void> {
+  await Notifications.cancelScheduledNotificationAsync(LEGACY_REMINDER_IDENTIFIER);
 }
 
 export type NotificationTapData = { type?: string };

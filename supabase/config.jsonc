@@ -449,6 +449,13 @@
     }
   },
 
+  // send-push checks the caller itself (user token, or the cron secret for reminders).
+  "functions": {
+    "send-push": {
+      "verify_jwt": false
+    }
+  },
+
   "edge_runtime": {
     "enabled": true,
     // Supported request policies: `oneshot`, `per_worker`.

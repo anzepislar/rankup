@@ -16,13 +16,7 @@ import { colors } from '../constants/colors';
 import { requestPasswordReset } from '../lib/passwordReset';
 import { supabase } from '../lib/supabase';
 import { confirmAction, DialogHost, showMessage } from '../lib/dialog';
-import {
-  cancelDailyReminder,
-  DEFAULT_REMINDER_INTERVAL_DAYS,
-  getNotificationPermissionStatus,
-  registerForPushNotifications,
-  runSmartEngagementCheck,
-} from '../lib/notifications';
+import { getNotificationPermissionStatus, registerForPushNotifications } from '../lib/notifications';
 import type { WebPushStatus } from '../lib/webPush';
 import { BellIcon, ChevronRightIcon, KeyIcon, LockIcon, LogOutIcon, UserIcon } from './icons';
 
@@ -99,13 +93,10 @@ export function SettingsSheet({
 
     await supabase.from('profiles').update({ notifications_enabled: value }).eq('id', userId);
 
+    // Off: send-push skips users with notifications_enabled = false, so device tokens can stay.
     if (value) {
       await registerForPushNotifications(true);
-      await runSmartEngagementCheck(userId, DEFAULT_REMINDER_INTERVAL_DAYS);
       setPushStatus(await getNotificationPermissionStatus());
-    } else {
-      // The send-push function skips users with notifications_enabled = false, so tokens can stay.
-      await cancelDailyReminder();
     }
   }
 
