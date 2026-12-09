@@ -1,8 +1,7 @@
 import { useEffect, useRef } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import * as Notifications from 'expo-notifications';
 import {
   useFonts,
   Inter_400Regular,
@@ -13,7 +12,14 @@ import {
 } from '@expo-google-fonts/inter';
 
 import { supabase } from '../lib/supabase';
-import { DEFAULT_REMINDER_INTERVAL_DAYS, registerForPushNotifications, runSmartEngagementCheck } from '../lib/notifications';
+import {
+  addNotificationListeners,
+  DEFAULT_REMINDER_INTERVAL_DAYS,
+  registerForPushNotifications,
+  runSmartEngagementCheck,
+} from '../lib/notifications';
+import { registerServiceWorker } from '../lib/webPush';
+import { DialogHost } from '../lib/dialog';
 import { AddGradeSheetProvider } from '../lib/addGradeSheetContext';
 import { NotificationsSheetProvider, useNotificationsSheet } from '../lib/notificationsSheetContext';
 
@@ -86,15 +92,7 @@ function NotificationsRouter() {
   }, []);
 
   useEffect(() => {
-    const receivedSubscription = Notifications.addNotificationReceivedListener((notification) => {
-      console.log('[notifications] notification received:', JSON.stringify(notification));
-      incrementUnseen();
-    });
-
-    const responseSubscription = Notifications.addNotificationResponseReceivedListener((response) => {
-      const data = response.notification.request.content.data as { type?: string };
-      console.log('[notifications] notification tapped, data payload:', JSON.stringify(data));
-
+    return addNotificationListeners(incrementUnseen, (data) => {
       if (data.type === 'friend_request') {
         console.log('[notifications] navigating to home and opening notifications sheet');
         router.push('/(tabs)/home');
@@ -104,12 +102,7 @@ function NotificationsRouter() {
         router.push('/(tabs)/ranks');
       }
     });
-
-    return () => {
-      receivedSubscription.remove();
-      responseSubscription.remove();
-    };
-  }, [router, openNotifications]);
+  }, [router, openNotifications, incrementUnseen]);
 
   return null;
 }
@@ -122,6 +115,12 @@ export default function RootLayout() {
     Inter_700Bold,
     Inter_800ExtraBold,
   });
+
+  useEffect(() => {
+    if (Platform.OS === 'web') {
+      registerServiceWorker();
+    }
+  }, []);
 
   useEffect(() => {
     if (fontsLoaded) {
@@ -144,6 +143,7 @@ export default function RootLayout() {
           <Stack.Screen name="subject/[id]" />
           <Stack.Screen name="edit-profile" options={{ presentation: 'modal' }} />
         </Stack>
+        <DialogHost />
       </AddGradeSheetProvider>
     </NotificationsSheetProvider>
   );

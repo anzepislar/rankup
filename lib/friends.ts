@@ -40,3 +40,15 @@ export function subscribeToFriendChanges(tag: string, userId: string, onChange: 
     supabase.removeChannel(channel);
   };
 }
+
+/**
+ * Asks the send-push Edge Function to notify targetUserId. The function checks the matching
+ * friends row exists, so it can't be used to message arbitrary users.
+ */
+export async function sendFriendPush(type: 'friend_request' | 'friend_accepted', targetUserId: string): Promise<void> {
+  const { error } = await supabase.functions.invoke('send-push', { body: { type, targetUserId } });
+
+  if (error) {
+    console.warn('[friends] send-push failed:', error);
+  }
+}

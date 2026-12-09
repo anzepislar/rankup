@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import * as WebBrowser from 'expo-web-browser';
 import { makeRedirectUri } from 'expo-auth-session';
 
@@ -13,7 +14,11 @@ console.log('Google OAuth redirect URI (register this in Supabase + Google Cloud
 type GoogleAuthResult =
   | { status: 'success'; destination: '/(onboarding)/profile-setup' | '/(tabs)/home' }
   | { status: 'cancelled' }
+  // Web only: the page is navigating to Google; app/auth-callback.tsx finishes the sign-in.
+  | { status: 'redirecting' }
   | { status: 'error'; message: string };
+
+const GENERIC_ERROR: GoogleAuthResult = { status: 'error', message: 'Something went wrong. Please try again.' };
 
 async function createSessionFromUrl(url: string) {
   // Supabase returns tokens in the hash; merge it with the query string.
@@ -66,8 +71,36 @@ async function resolvePostAuthDestination(
   return '/(tabs)/home';
 }
 
+/** Turns the URL Google/Supabase redirected back to into a session and picks the next screen. */
+export async function completeGoogleSignIn(url: string): Promise<GoogleAuthResult> {
+  try {
+    const session = await createSessionFromUrl(url);
+
+    if (!session) {
+      return GENERIC_ERROR;
+    }
+
+    const destination = await resolvePostAuthDestination(session.user.id);
+
+    return { status: 'success', destination };
+  } catch {
+    return GENERIC_ERROR;
+  }
+}
+
 export async function signInWithGoogle(): Promise<GoogleAuthResult> {
   try {
+    if (Platform.OS === 'web') {
+      // A full-page redirect instead of a popup: popups get blocked, and the popup page would load
+      // a route that never runs maybeCompleteAuthSession (web bundles are split per route).
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: { redirectTo: `${window.location.origin}/auth-callback` },
+      });
+
+      return error ? GENERIC_ERROR : { status: 'redirecting' };
+    }
+
     const { data, error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: {
@@ -87,19 +120,11 @@ export async function signInWithGoogle(): Promise<GoogleAuthResult> {
     }
 
     if (result.type !== 'success') {
-      return { status: 'error', message: 'Something went wrong. Please try again.' };
+      return GENERIC_ERROR;
     }
 
-    const session = await createSessionFromUrl(result.url);
-
-    if (!session) {
-      return { status: 'error', message: 'Something went wrong. Please try again.' };
-    }
-
-    const destination = await resolvePostAuthDestination(session.user.id);
-
-    return { status: 'success', destination };
+    return await completeGoogleSignIn(result.url);
   } catch {
-    return { status: 'error', message: 'Something went wrong. Please try again.' };
+    return GENERIC_ERROR;
   }
 }

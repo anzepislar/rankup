@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Image,
   KeyboardAvoidingView,
   Platform,
@@ -21,6 +20,7 @@ import { supabase } from '../lib/supabase';
 import { uploadAvatar } from '../lib/avatarUpload';
 import { getAvatarColor, getInitials } from '../lib/avatar';
 import { CameraIcon, ChevronLeftIcon } from '../components/icons';
+import { DialogHost, showMessage } from '../lib/dialog';
 
 export default function EditProfileScreen() {
   const router = useRouter();
@@ -101,80 +101,83 @@ export default function EditProfileScreen() {
       }
 
       setLoading(false);
-      Alert.alert('Success', 'Profile updated.');
+      await showMessage('Success', 'Profile updated.');
       router.back();
     } catch (error) {
       setLoading(false);
-      Alert.alert('Error', error instanceof Error ? error.message : 'Something went wrong.');
+      showMessage('Error', error instanceof Error ? error.message : 'Something went wrong.');
     }
   }
 
   const displayedAvatar = avatarUri ?? avatarUrl;
 
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
-      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
-          <View style={styles.header}>
-            <Pressable style={styles.backButton} onPress={() => router.back()} hitSlop={12}>
-              <ChevronLeftIcon size={24} />
+    <View style={styles.flex}>
+      <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+        <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+          <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
+            <View style={styles.header}>
+              <Pressable style={styles.backButton} onPress={() => router.back()} hitSlop={12}>
+                <ChevronLeftIcon size={24} />
+              </Pressable>
+              <Text style={styles.headerTitle}>Edit Profile</Text>
+              <Pressable style={styles.saveButton} onPress={handleSave} disabled={loading} hitSlop={12}>
+                {loading ? (
+                  <ActivityIndicator color={colors.primary} size="small" />
+                ) : (
+                  <Text style={styles.saveButtonText}>Save</Text>
+                )}
+              </Pressable>
+            </View>
+
+            <Pressable onPress={pickImage} style={styles.avatarWrapper}>
+              <View style={[styles.avatarCircle, { backgroundColor: getAvatarColor(username || 'You') }]}>
+                {displayedAvatar ? (
+                  <Image source={{ uri: displayedAvatar }} style={StyleSheet.absoluteFill} />
+                ) : (
+                  <Text style={styles.avatarInitials}>{getInitials(username || 'You')}</Text>
+                )}
+              </View>
+              <View style={styles.cameraBadge}>
+                <CameraIcon size={16} color={colors.textPrimary} />
+              </View>
             </Pressable>
-            <Text style={styles.headerTitle}>Edit Profile</Text>
-            <Pressable style={styles.saveButton} onPress={handleSave} disabled={loading} hitSlop={12}>
+
+            <View style={styles.inputWrapper}>
+              <Text style={styles.atSymbol}>@</Text>
+              <TextInput
+                style={styles.input}
+                placeholder="username"
+                placeholderTextColor={colors.textMuted}
+                value={username}
+                onChangeText={setUsername}
+                autoCapitalize="none"
+                autoCorrect={false}
+              />
+            </View>
+
+            <View style={[styles.inputWrapper, styles.plainInputWrapper]}>
+              <TextInput
+                style={styles.input}
+                placeholder="Display name (optional)"
+                placeholderTextColor={colors.textMuted}
+                value={fullName}
+                onChangeText={setFullName}
+              />
+            </View>
+
+            <Pressable style={styles.primaryButton} onPress={handleSave} disabled={loading}>
               {loading ? (
-                <ActivityIndicator color={colors.primary} size="small" />
+                <ActivityIndicator color={colors.textPrimary} />
               ) : (
-                <Text style={styles.saveButtonText}>Save</Text>
+                <Text style={styles.primaryButtonText}>Save Changes</Text>
               )}
             </Pressable>
-          </View>
-
-          <Pressable onPress={pickImage} style={styles.avatarWrapper}>
-            <View style={[styles.avatarCircle, { backgroundColor: getAvatarColor(username || 'You') }]}>
-              {displayedAvatar ? (
-                <Image source={{ uri: displayedAvatar }} style={StyleSheet.absoluteFill} />
-              ) : (
-                <Text style={styles.avatarInitials}>{getInitials(username || 'You')}</Text>
-              )}
-            </View>
-            <View style={styles.cameraBadge}>
-              <CameraIcon size={16} color={colors.textPrimary} />
-            </View>
-          </Pressable>
-
-          <View style={styles.inputWrapper}>
-            <Text style={styles.atSymbol}>@</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="username"
-              placeholderTextColor={colors.textMuted}
-              value={username}
-              onChangeText={setUsername}
-              autoCapitalize="none"
-              autoCorrect={false}
-            />
-          </View>
-
-          <View style={[styles.inputWrapper, styles.plainInputWrapper]}>
-            <TextInput
-              style={styles.input}
-              placeholder="Display name (optional)"
-              placeholderTextColor={colors.textMuted}
-              value={fullName}
-              onChangeText={setFullName}
-            />
-          </View>
-
-          <Pressable style={styles.primaryButton} onPress={handleSave} disabled={loading}>
-            {loading ? (
-              <ActivityIndicator color={colors.textPrimary} />
-            ) : (
-              <Text style={styles.primaryButtonText}>Save Changes</Text>
-            )}
-          </Pressable>
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </SafeAreaView>
+      <DialogHost />
+    </View>
   );
 }
 

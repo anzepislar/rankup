@@ -2,14 +2,13 @@ import { useRef, useState } from 'react';
 import { ActivityIndicator, Dimensions, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import ViewShot, { type ViewShotRef } from 'react-native-view-shot';
-import * as Sharing from 'expo-sharing';
-import * as MediaLibrary from 'expo-media-library/legacy';
 
 import { colors } from '../constants/colors';
 import { GRADE_COLORS } from '../constants/ranks';
 import { RankBadge } from './RankBadge';
 import { CloseIcon, DownloadIcon, InstagramIcon, ShareIcon, ShieldIcon } from './icons';
 import { Grade } from '../types';
+import { saveImage, shareImage } from '../lib/shareImage';
 
 const SCREEN_WIDTH = Dimensions.get('window').width;
 const CARD_WIDTH = Math.min(SCREEN_WIDTH * 0.86, 360);
@@ -125,17 +124,9 @@ export function GradeShareModal({ visible, onClose, ...cardProps }: GradeShareMo
       return;
     }
 
-    const permission = await MediaLibrary.requestPermissionsAsync();
-
-    if (!permission.granted) {
-      setBusy(false);
-      showToast('Permission denied');
-      return;
-    }
-
-    await MediaLibrary.saveToLibraryAsync(uri);
+    const message = await saveImage(uri);
     setBusy(false);
-    showToast('Saved to Camera Roll');
+    showToast(message);
   }
 
   async function handleShare() {
@@ -153,16 +144,12 @@ export function GradeShareModal({ visible, onClose, ...cardProps }: GradeShareMo
       return;
     }
 
-    const available = await Sharing.isAvailableAsync();
-
-    if (!available) {
-      setBusy(false);
-      showToast('Sharing is not available on this device');
-      return;
-    }
-
-    await Sharing.shareAsync(uri, { mimeType: 'image/png', UTI: 'public.png' });
+    const message = await shareImage(uri);
     setBusy(false);
+
+    if (message) {
+      showToast(message);
+    }
   }
 
   function handleInstagramShare() {

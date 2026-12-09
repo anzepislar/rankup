@@ -4,7 +4,7 @@ import { Animated, Modal, PanResponder, Pressable, StyleSheet, Text, View } from
 import { colors } from '../constants/colors';
 import { supabase } from '../lib/supabase';
 import { getAvatarColor, getInitials } from '../lib/avatar';
-import { sendPushNotification } from '../lib/notifications';
+import { sendFriendPush } from '../lib/friends';
 import { BellIcon } from './icons';
 
 interface FriendRequest {
@@ -96,22 +96,7 @@ export function NotificationsSheet({ visible, onClose, userId, onRequestsChanged
       onRequestsChanged();
       setTimeout(() => setSuccessMessage(null), 3000);
 
-      const { data: profilesData } = await supabase
-        .from('profiles')
-        .select('id, username, push_token')
-        .in('id', [userId ?? '', request.requesterId]);
-
-      const self = profilesData?.find((row) => row.id === userId);
-      const requester = profilesData?.find((row) => row.id === request.requesterId);
-
-      if (requester?.push_token) {
-        await sendPushNotification(
-          requester.push_token,
-          'Friend Request Accepted! 🎉',
-          `${self?.username ?? 'Someone'} accepted your friend request`,
-          { type: 'friend_accepted', from_user_id: userId }
-        );
-      }
+      await sendFriendPush('friend_accepted', request.requesterId);
     }
   }
 

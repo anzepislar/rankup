@@ -5,9 +5,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors } from '../../constants/colors';
 import { supabase } from '../../lib/supabase';
 import { average } from '../../lib/gradeStats';
-import { fetchAcceptedFriendIds, subscribeToFriendChanges } from '../../lib/friends';
+import { fetchAcceptedFriendIds, subscribeToFriendChanges, sendFriendPush } from '../../lib/friends';
 import { getAvatarColor, getInitials } from '../../lib/avatar';
-import { sendPushNotification } from '../../lib/notifications';
 import { AddFriendsSheet } from '../../components/AddFriendsSheet';
 import { RankBadge } from '../../components/RankBadge';
 import { RankPodium } from '../../components/RankPodium';
@@ -233,22 +232,7 @@ export default function RanksScreen() {
       return;
     }
 
-    const { data: profilesData } = await supabase
-      .from('profiles')
-      .select('id, username, push_token')
-      .in('id', [userId, targetId]);
-
-    const requester = profilesData?.find((row) => row.id === userId);
-    const receiver = profilesData?.find((row) => row.id === targetId);
-
-    if (receiver?.push_token) {
-      await sendPushNotification(
-        receiver.push_token,
-        'New Friend Request 👋',
-        `${requester?.username ?? 'Someone'} wants to be your friends on RankUp`,
-        { type: 'friend_request', from_user_id: userId }
-      );
-    }
+    await sendFriendPush('friend_request', targetId);
   }
 
   async function handleRefresh() {

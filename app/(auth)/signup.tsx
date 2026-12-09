@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -19,7 +18,6 @@ import { RANKS } from '../../constants/ranks';
 import { supabase } from '../../lib/supabase';
 import { signInWithGoogle } from '../../lib/googleAuth';
 import {
-  AppleIcon,
   ChevronLeftIcon,
   EyeIcon,
   EyeOffIcon,
@@ -35,10 +33,6 @@ interface FormErrors {
   email?: string;
   password?: string;
   confirmPassword?: string;
-}
-
-function handleApplePress() {
-  Alert.alert('Apple Sign In coming soon');
 }
 
 export default function SignupScreen() {
@@ -118,7 +112,7 @@ export default function SignupScreen() {
 
     setGoogleLoading(false);
 
-    if (result.status === 'cancelled') {
+    if (result.status === 'cancelled' || result.status === 'redirecting') {
       return;
     }
 
@@ -158,10 +152,6 @@ export default function SignupScreen() {
                   <Text style={styles.socialButtonText}>Continue with Google</Text>
                 </>
               )}
-            </Pressable>
-            <Pressable style={styles.socialButton} onPress={handleApplePress}>
-              <AppleIcon size={20} />
-              <Text style={styles.socialButtonText}>Continue with Apple</Text>
             </Pressable>
           </View>
 

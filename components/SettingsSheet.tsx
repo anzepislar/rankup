@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  Alert,
   Animated,
   Modal,
   PanResponder,
@@ -15,6 +14,7 @@ import { useRouter } from 'expo-router';
 
 import { colors } from '../constants/colors';
 import { supabase } from '../lib/supabase';
+import { confirmAction, DialogHost, showMessage } from '../lib/dialog';
 import {
   cancelDailyReminder,
   DEFAULT_REMINDER_INTERVAL_DAYS,
@@ -22,6 +22,7 @@ import {
   registerForPushNotifications,
   runSmartEngagementCheck,
 } from '../lib/notifications';
+import type { WebPushStatus } from '../lib/webPush';
 import { BellIcon, ChevronRightIcon, KeyIcon, LockIcon, LogOutIcon, UserIcon } from './icons';
 
 interface SettingsSheetProps {
@@ -46,14 +47,14 @@ export function SettingsSheet({
 
   const [publicValue, setPublicValue] = useState(isPublic);
   const [notificationsValue, setNotificationsValue] = useState(notificationsEnabled);
-  const [permissionDenied, setPermissionDenied] = useState(false);
+  const [pushStatus, setPushStatus] = useState<WebPushStatus | null>(null);
 
   useEffect(() => {
     if (visible) {
       translateY.setValue(0);
       setPublicValue(isPublic);
       setNotificationsValue(notificationsEnabled);
-      getNotificationPermissionStatus().then((status) => setPermissionDenied(status === 'denied'));
+      getNotificationPermissionStatus().then(setPushStatus);
     }
   }, [visible, isPublic, notificationsEnabled, translateY]);
 
@@ -98,13 +99,18 @@ export function SettingsSheet({
     await supabase.from('profiles').update({ notifications_enabled: value }).eq('id', userId);
 
     if (value) {
-      await registerForPushNotifications();
+      await registerForPushNotifications(true);
       await runSmartEngagementCheck(userId, DEFAULT_REMINDER_INTERVAL_DAYS);
-      setPermissionDenied((await getNotificationPermissionStatus()) === 'denied');
+      setPushStatus(await getNotificationPermissionStatus());
     } else {
+      // The send-push function skips users with notifications_enabled = false, so tokens can stay.
       await cancelDailyReminder();
-      await supabase.from('profiles').update({ push_token: null }).eq('id', userId);
     }
+  }
+
+  async function handleEnableWebPush() {
+    await registerForPushNotifications(true);
+    setPushStatus(await getNotificationPermissionStatus());
   }
 
   function handleEditProfile() {
@@ -116,49 +122,30 @@ export function SettingsSheet({
     const { error } = await supabase.auth.resetPasswordForEmail(email);
 
     if (error) {
-      Alert.alert('Error', error.message);
+      showMessage('Error', error.message);
     } else {
-      Alert.alert('Check your email', 'A password reset link has been sent.');
+      showMessage('Check your email', 'A password reset link has been sent.');
     }
   }
 
-  function handleChangePassword() {
+  async function handleChangePassword() {
     if (!userEmail) {
       return;
     }
 
-    if (Platform.OS === 'ios') {
-      Alert.prompt(
-        'Reset Password',
-        'Enter your email to receive a password reset link.',
-        [
-          { text: 'Cancel', style: 'cancel' },
-          { text: 'Send', onPress: (email?: string) => email && sendPasswordReset(email) },
-        ],
-        'plain-text',
-        userEmail
-      );
-    } else {
-      Alert.alert('Reset Password', `Send a password reset link to ${userEmail}?`, [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Send', onPress: () => sendPasswordReset(userEmail) },
-      ]);
+    if (await confirmAction('Reset Password', `Send a password reset link to ${userEmail}?`, 'Send')) {
+      await sendPasswordReset(userEmail);
     }
   }
 
-  function handleLogout() {
-    Alert.alert('Are you sure you want to log out?', undefined, [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Log Out',
-        style: 'destructive',
-        onPress: async () => {
-          await supabase.auth.signOut();
-          onClose();
-          router.replace('/(auth)/welcome');
-        },
-      },
-    ]);
+  async function handleLogout() {
+    if (!(await confirmAction('Are you sure you want to log out?', undefined, 'Log Out', true))) {
+      return;
+    }
+
+    await supabase.auth.signOut();
+    onClose();
+    router.replace('/(auth)/welcome');
   }
 
   return (
@@ -200,8 +187,20 @@ export function SettingsSheet({
               />
             </View>
 
-            {permissionDenied ? (
+            {pushStatus === 'denied' ? (
               <Text style={styles.notificationHint}>Enable notifications to stay competitive</Text>
+            ) : null}
+
+            {Platform.OS === 'web' && notificationsValue && pushStatus === 'undetermined' ? (
+              <Pressable onPress={handleEnableWebPush}>
+                <Text style={[styles.notificationHint, styles.notificationAction]}>
+                  Tap to turn on notifications on this device
+                </Text>
+              </Pressable>
+            ) : null}
+
+            {Platform.OS === 'web' && pushStatus === 'unsupported' ? (
+              <Text style={styles.notificationHint}>Add RankUp to your home screen to get notifications</Text>
             ) : null}
 
             <Pressable style={styles.row} onPress={handleChangePassword}>
@@ -219,6 +218,7 @@ export function SettingsSheet({
           </View>
         </Animated.View>
       </Pressable>
+      <DialogHost />
     </Modal>
   );
 }
@@ -282,6 +282,9 @@ const styles = StyleSheet.create({
     fontFamily: 'Inter_400Regular',
     fontSize: 12,
     color: colors.textMuted,
+  },
+  notificationAction: {
+    color: colors.primary,
   },
   logoutLabel: {
     flex: 1,

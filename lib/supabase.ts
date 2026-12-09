@@ -2,8 +2,13 @@ import 'react-native-url-polyfill/auto';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient } from '@supabase/supabase-js';
 
-const supabaseUrl = 'https://ilaygcrrvjlhqaugkwrf.supabase.co';
-const supabaseAnonKey = 'sb_publishable_7AO67Ep4Ks7M7QX9kOt8Pw_cFBmuPy2';
+// Set in .env (see the comments there).
+const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
+const supabaseAnonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
+
+if (!supabaseUrl || !supabaseAnonKey) {
+  throw new Error('Missing EXPO_PUBLIC_SUPABASE_URL or EXPO_PUBLIC_SUPABASE_ANON_KEY (see .env)');
+}
 
 export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
   auth: {

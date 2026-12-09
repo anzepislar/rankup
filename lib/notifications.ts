@@ -5,6 +5,7 @@ import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 
 import { supabase } from './supabase';
+import type { WebPushStatus } from './webPush';
 
 const PERMISSION_ASKED_KEY = 'rankup:notification-permission-asked';
 export const DAILY_REMINDER_IDENTIFIER = 'rankup-engagement-reminder';
@@ -25,11 +26,14 @@ export async function hasAskedNotificationPermission(): Promise<boolean> {
   return (await AsyncStorage.getItem(PERMISSION_ASKED_KEY)) === 'true';
 }
 
-export async function getNotificationPermissionStatus(): Promise<Notifications.PermissionStatus> {
-  return (await Notifications.getPermissionsAsync()).status;
+// Phones only; the web version is notifications.web.ts (importing expo-notifications on web only logs warnings).
+
+export async function getNotificationPermissionStatus(): Promise<WebPushStatus> {
+  return (await Notifications.getPermissionsAsync()).status as WebPushStatus;
 }
 
-export async function registerForPushNotifications(): Promise<string | null> {
+/** fromUserAction only matters on web (see notifications.web.ts). */
+export async function registerForPushNotifications(_fromUserAction = false): Promise<string | null> {
   if (!Device.isDevice) {
     return null;
   }
@@ -81,45 +85,10 @@ export async function registerForPushNotifications(): Promise<string | null> {
   const user = userData.user;
 
   if (user) {
-    await supabase.from('profiles').update({ push_token: token }).eq('id', user.id);
+    await supabase.rpc('register_push_token', { p_kind: 'expo', p_token: token });
   }
 
   return token;
-}
-
-export async function fetchPushToken(userId: string): Promise<string | null> {
-  const { data } = await supabase.from('profiles').select('push_token').eq('id', userId).maybeSingle();
-
-  return data?.push_token ?? null;
-}
-
-export async function sendPushNotification(
-  expoPushToken: string,
-  title: string,
-  body: string,
-  data: Record<string, unknown> = {}
-): Promise<void> {
-  try {
-    const response = await fetch('https://exp.host/push/send', {
-      method: 'POST',
-      headers: {
-        Accept: 'application/json',
-        'Accept-Encoding': 'gzip, deflate',
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        to: expoPushToken,
-        title,
-        body,
-        data,
-      }),
-    });
-
-    const result = await response.json().catch(() => null);
-    console.log('[notifications] sendPushNotification response:', JSON.stringify(result));
-  } catch (error) {
-    console.warn('[notifications] sendPushNotification failed to reach Expo push API:', error);
-  }
 }
 
 function randomEveningTime(): { hour: number; minute: number } {
@@ -218,6 +187,26 @@ export async function runSmartEngagementCheck(
   await scheduleDailyReminder(intervalDays);
 }
 
-export function notifyFriendRankUp(_username: string, _newRank: string): void {
-  // Placeholder for v2 — will push "username just reached <rank>!" to friends.
+export type NotificationTapData = { type?: string };
+
+/** Calls onReceived when a notification arrives in the foreground and onTapped when one is tapped. */
+export function addNotificationListeners(
+  onReceived: () => void,
+  onTapped: (data: NotificationTapData) => void
+): () => void {
+  const received = Notifications.addNotificationReceivedListener((notification) => {
+    console.log('[notifications] notification received:', JSON.stringify(notification));
+    onReceived();
+  });
+
+  const tapped = Notifications.addNotificationResponseReceivedListener((response) => {
+    const data = response.notification.request.content.data as NotificationTapData;
+    console.log('[notifications] notification tapped, data payload:', JSON.stringify(data));
+    onTapped(data);
+  });
+
+  return () => {
+    received.remove();
+    tapped.remove();
+  };
 }

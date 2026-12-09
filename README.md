@@ -48,4 +48,4 @@ npx expo start
 
 Open the app in Expo Go or a development build on an iOS or Android device. Push notifications only work on a physical device.
 
-The app connects to a hosted Supabase project. The key in `lib/supabase.ts` is a publishable client key, so it is safe to ship in the app.
+The app connects to a hosted Supabase project. Its URL and publishable key are in `.env`; both are meant to ship in the app.

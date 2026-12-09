@@ -12,12 +12,11 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import ViewShot, { type ViewShotRef } from 'react-native-view-shot';
-import * as Sharing from 'expo-sharing';
-import * as MediaLibrary from 'expo-media-library/legacy';
 
 import { colors } from '../constants/colors';
 import { getRankEmoji } from '../constants/ranks';
 import { formatShortDate } from '../lib/time';
+import { saveImage, shareImage } from '../lib/shareImage';
 import { RankBadge } from './RankBadge';
 import { CloseIcon, DownloadIcon, InstagramIcon, ShareIcon } from './icons';
 
@@ -324,17 +323,9 @@ function RankUpShareModal({ previousRank, newRank, rankColor, totalPoints, usern
       return;
     }
 
-    const permission = await MediaLibrary.requestPermissionsAsync();
-
-    if (!permission.granted) {
-      setBusy(false);
-      showToast('Permission denied');
-      return;
-    }
-
-    await MediaLibrary.saveToLibraryAsync(uri);
+    const message = await saveImage(uri);
     setBusy(false);
-    showToast('Saved to Camera Roll');
+    showToast(message);
   }
 
   async function handleShare() {
@@ -352,16 +343,12 @@ function RankUpShareModal({ previousRank, newRank, rankColor, totalPoints, usern
       return;
     }
 
-    const available = await Sharing.isAvailableAsync();
-
-    if (!available) {
-      setBusy(false);
-      showToast('Sharing is not available on this device');
-      return;
-    }
-
-    await Sharing.shareAsync(uri, { mimeType: 'image/png', UTI: 'public.png' });
+    const message = await shareImage(uri);
     setBusy(false);
+
+    if (message) {
+      showToast(message);
+    }
   }
 
   function handleInstagramShare() {

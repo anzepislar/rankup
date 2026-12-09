@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -18,7 +17,6 @@ import { colors } from '../../constants/colors';
 import { supabase } from '../../lib/supabase';
 import { signInWithGoogle } from '../../lib/googleAuth';
 import {
-  AppleIcon,
   ChevronLeftIcon,
   EyeIcon,
   EyeOffIcon,
@@ -27,10 +25,6 @@ import {
   MailIcon,
   ShieldIcon,
 } from '../../components/icons';
-
-function handleApplePress() {
-  Alert.alert('Apple Sign In coming soon');
-}
 
 export default function LoginScreen() {
   const router = useRouter();
@@ -65,7 +59,7 @@ export default function LoginScreen() {
 
     setGoogleLoading(false);
 
-    if (result.status === 'cancelled') {
+    if (result.status === 'cancelled' || result.status === 'redirecting') {
       return;
     }
 
@@ -105,10 +99,6 @@ export default function LoginScreen() {
                   <Text style={styles.socialButtonText}>Continue with Google</Text>
                 </>
               )}
-            </Pressable>
-            <Pressable style={styles.socialButton} onPress={handleApplePress}>
-              <AppleIcon size={20} />
-              <Text style={styles.socialButtonText}>Continue with Apple</Text>
             </Pressable>
           </View>
 
