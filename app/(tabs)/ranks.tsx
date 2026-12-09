@@ -9,6 +9,7 @@ import { fetchAcceptedFriendIds, subscribeToFriendChanges, sendFriendPush } from
 import { getAvatarColor, getInitials } from '../../lib/avatar';
 import { AddFriendsSheet } from '../../components/AddFriendsSheet';
 import { RankBadge } from '../../components/RankBadge';
+import { Skeleton, SkeletonRows } from '../../components/Skeleton';
 import { RankPodium } from '../../components/RankPodium';
 import { UserPlusIcon } from '../../components/icons';
 import { RankListEntry } from '../../types';
@@ -26,15 +27,7 @@ interface Suggestion {
   rankName: string;
 }
 
-function RankListRow({
-  entry,
-  position,
-  valueText,
-}: {
-  entry: RankListEntry;
-  position: number;
-  valueText: string;
-}) {
+function RankListRow({ entry, position, valueText }: { entry: RankListEntry; position: number; valueText: string }) {
   return (
     <View style={[styles.listRow, entry.isCurrentUser && styles.listRowSelf]}>
       <Text style={styles.position}>{position}</Text>
@@ -283,11 +276,11 @@ export default function RanksScreen() {
         keyExtractor={(item) => item.userId}
         contentContainerStyle={styles.listContent}
         ItemSeparatorComponent={() => <View style={styles.separator} />}
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={colors.primary} />
-        }
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={colors.primary} />}
         ListHeaderComponent={
-          !isEmpty ? (
+          loading && entries.length === 0 ? (
+            <Skeleton height={220} style={styles.podiumCard} />
+          ) : !isEmpty ? (
             <View style={styles.podiumCard}>
               <RankPodium entries={podiumEntries} formatValue={formatPodiumValue} />
             </View>
@@ -297,7 +290,9 @@ export default function RanksScreen() {
           <RankListRow entry={item} position={index + 4} valueText={formatListValue(item.value)} />
         )}
         ListEmptyComponent={
-          !loading && activeTab === 'friends' ? (
+          loading ? (
+            <SkeletonRows count={5} />
+          ) : activeTab === 'friends' ? (
             <View style={styles.emptyState}>
               <Text style={styles.emptyTitle}>No friends yet</Text>
               <Text style={styles.emptySubtitle}>Add friends to start competing</Text>
@@ -328,9 +323,7 @@ export default function RanksScreen() {
 
                   return (
                     <View key={suggestion.id} style={styles.suggestionRow}>
-                      <View
-                        style={[styles.suggestionAvatar, { backgroundColor: getAvatarColor(suggestion.username) }]}
-                      >
+                      <View style={[styles.suggestionAvatar, { backgroundColor: getAvatarColor(suggestion.username) }]}>
                         {suggestion.avatarUrl ? (
                           <Image source={{ uri: suggestion.avatarUrl }} style={StyleSheet.absoluteFill} />
                         ) : (

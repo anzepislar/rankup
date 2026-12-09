@@ -10,6 +10,7 @@ import { average, tierColorForAverage, weeklyTrend } from '../../lib/gradeStats'
 import { formatShortDate } from '../../lib/time';
 import { useAddGradeSheet } from '../../lib/addGradeSheetContext';
 import { TrendBadge } from '../../components/TrendBadge';
+import { Skeleton, SkeletonRows } from '../../components/Skeleton';
 import { AddGradeSheet } from '../../components/AddGradeSheet';
 import { ChevronLeftIcon } from '../../components/icons';
 import { Grade } from '../../types';
@@ -56,7 +57,7 @@ export default function SubjectDetailScreen() {
         grade: row.grade,
         note: row.note,
         createdAt: row.created_at,
-      }))
+      })),
     );
   }, [id]);
 
@@ -88,14 +89,15 @@ export default function SubjectDetailScreen() {
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.listContent}
         ItemSeparatorComponent={() => <View style={styles.separator} />}
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={colors.primary} />
-        }
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={colors.primary} />}
         renderItem={({ item }) => (
-          <Pressable style={styles.gradeRow} onPress={() => {
+          <Pressable
+            style={styles.gradeRow}
+            onPress={() => {
               setEditing(item);
               setEditOpen(true);
-            }}>
+            }}
+          >
             <Text style={styles.dateText}>{formatShortDate(item.createdAt)}</Text>
             <Text style={[styles.gradeNumber, { color: GRADE_COLORS[item.grade] }]}>{item.grade}</Text>
             {item.note ? (
@@ -108,27 +110,33 @@ export default function SubjectDetailScreen() {
           </Pressable>
         )}
         ListHeaderComponent={
-          <View style={styles.averageCard}>
-            <View style={styles.averageTopRow}>
-              <View>
-                <Text style={styles.averageNumber}>{subjectAverage.toFixed(1)}</Text>
-                <Text style={styles.averageLabel}>Subject Average</Text>
+          loading && grades.length === 0 ? (
+            <Skeleton height={150} style={styles.averageCard} />
+          ) : (
+            <View style={styles.averageCard}>
+              <View style={styles.averageTopRow}>
+                <View>
+                  <Text style={styles.averageNumber}>{subjectAverage.toFixed(1)}</Text>
+                  <Text style={styles.averageLabel}>Subject Average</Text>
+                </View>
+                <View style={styles.averageTrendCol}>
+                  <TrendBadge trend={trend} size="large" />
+                  <Text style={styles.thisWeekText}>this week</Text>
+                </View>
               </View>
-              <View style={styles.averageTrendCol}>
-                <TrendBadge trend={trend} size="large" />
-                <Text style={styles.thisWeekText}>this week</Text>
+
+              <View style={styles.segmentBar}>
+                <View style={[styles.segment, { backgroundColor: tierColorForAverage(subjectAverage) }]} />
               </View>
-            </View>
 
-            <View style={styles.segmentBar}>
-              <View style={[styles.segment, { backgroundColor: tierColorForAverage(subjectAverage) }]} />
+              <Text style={styles.footerText}>{grades.length} grades</Text>
             </View>
-
-            <Text style={styles.footerText}>{grades.length} grades</Text>
-          </View>
+          )
         }
         ListEmptyComponent={
-          loading ? undefined : (
+          loading ? (
+            <SkeletonRows count={5} height={44} />
+          ) : (
             <View style={styles.emptyState}>
               <Text style={styles.emptyText}>No grades logged for this subject yet</Text>
             </View>

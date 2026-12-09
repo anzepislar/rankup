@@ -18,6 +18,7 @@ import { NotificationsSheet } from '../../components/NotificationsSheet';
 import { RankBadge } from '../../components/RankBadge';
 import { BellIcon } from '../../components/icons';
 import { InstallPrompt } from '../../components/InstallPrompt';
+import { Skeleton, SkeletonRows } from '../../components/Skeleton';
 import { FeedActivity, Grade } from '../../types';
 
 interface FeedRow {
@@ -76,8 +77,12 @@ export default function HomeScreen() {
   const [pendingRequestCount, setPendingRequestCount] = useState(0);
   const [addFriendsVisible, setAddFriendsVisible] = useState(false);
   const { refreshKey } = useAddGradeSheet();
-  const { visible: notificationsVisible, open: openNotifications, close: closeNotifications, unseenCount } =
-    useNotificationsSheet();
+  const {
+    visible: notificationsVisible,
+    open: openNotifications,
+    close: closeNotifications,
+    unseenCount,
+  } = useNotificationsSheet();
 
   const loadAll = useCallback(async () => {
     const { data: userData } = await supabase.auth.getUser();
@@ -155,7 +160,7 @@ export default function HomeScreen() {
             },
             ...prev,
           ]);
-        }
+        },
       )
       .subscribe();
 
@@ -202,9 +207,7 @@ export default function HomeScreen() {
         )}
         ItemSeparatorComponent={() => <View style={styles.separator} />}
         contentContainerStyle={styles.listContent}
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={colors.primary} />
-        }
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={colors.primary} />}
         ListHeaderComponent={
           <View>
             <View style={styles.topBar}>
@@ -227,29 +230,31 @@ export default function HomeScreen() {
               </Pressable>
             </View>
 
-            <View style={styles.rankCard}>
-              <RankBadge rankName={currentRank.name} size={48} />
+            {!profile ? (
+              <Skeleton height={96} style={styles.rankSkeleton} />
+            ) : (
+              <View style={styles.rankCard}>
+                <RankBadge rankName={currentRank.name} size={48} />
 
-              <View style={styles.rankCenter}>
-                <View style={styles.rankNameRow}>
-                  <Text style={styles.rankName}>{currentRank.name}</Text>
-                  <Text style={styles.rankPoints}>{totalPoints} pts</Text>
+                <View style={styles.rankCenter}>
+                  <View style={styles.rankNameRow}>
+                    <Text style={styles.rankName}>{currentRank.name}</Text>
+                    <Text style={styles.rankPoints}>{totalPoints} pts</Text>
+                  </View>
+                  <View style={styles.progressTrack}>
+                    <View style={[styles.progressFill, { width: `${progressPercent}%` }]} />
+                  </View>
+                  <Text style={styles.rankOverall}>{overallRank ? `Rank ${overallRank} overall` : ' '}</Text>
                 </View>
-                <View style={styles.progressTrack}>
-                  <View style={[styles.progressFill, { width: `${progressPercent}%` }]} />
-                </View>
-                <Text style={styles.rankOverall}>
-                  {overallRank ? `Rank ${overallRank} overall` : ' '}
-                </Text>
+
+                <Pressable onPress={() => router.push('/(tabs)/ranks')} style={styles.rankRight}>
+                  <Text style={styles.pointsToNext}>
+                    {nextRank ? `${nextRank.pointsRequired - totalPoints} to next` : 'Max rank'}
+                  </Text>
+                  <Text style={styles.nextRankLink}>{nextRank ? `${nextRank.name} →` : 'Leaderboard →'}</Text>
+                </Pressable>
               </View>
-
-              <Pressable onPress={() => router.push('/(tabs)/ranks')} style={styles.rankRight}>
-                <Text style={styles.pointsToNext}>
-                  {nextRank ? `${nextRank.pointsRequired - totalPoints} to next` : 'Max rank'}
-                </Text>
-                <Text style={styles.nextRankLink}>{nextRank ? `${nextRank.name} →` : 'Leaderboard →'}</Text>
-              </Pressable>
-            </View>
+            )}
 
             <InstallPrompt style={styles.installPrompt} />
 
@@ -260,7 +265,9 @@ export default function HomeScreen() {
           </View>
         }
         ListEmptyComponent={
-          loading ? undefined : (
+          loading ? (
+            <SkeletonRows count={4} />
+          ) : (
             <View style={styles.emptyState}>
               <Text style={styles.emptyText}>Add friends to see their activity</Text>
               <Pressable style={styles.addFriendsButton} onPress={() => setAddFriendsVisible(true)}>
@@ -342,6 +349,9 @@ const styles = StyleSheet.create({
     height: 8,
     borderRadius: 4,
     backgroundColor: colors.error,
+  },
+  rankSkeleton: {
+    marginTop: 16,
   },
   rankCard: {
     marginTop: 20,

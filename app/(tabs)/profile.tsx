@@ -11,6 +11,7 @@ import { getAvatarColor, getInitials } from '../../lib/avatar';
 import { formatShortDate } from '../../lib/time';
 import { RankBadge } from '../../components/RankBadge';
 import { SettingsSheet } from '../../components/SettingsSheet';
+import { Skeleton, SkeletonRows } from '../../components/Skeleton';
 import { SettingsIcon } from '../../components/icons';
 import { Grade } from '../../types';
 
@@ -105,19 +106,19 @@ export default function ProfileScreen() {
       .limit(3);
 
     setRecentGrades(
-      (recentData as unknown as RecentGradeRow[] | null ?? []).map((row) => ({
+      ((recentData as unknown as RecentGradeRow[] | null) ?? []).map((row) => ({
         id: row.id,
         grade: row.grade,
         createdAt: row.created_at,
         subjectName: row.subjects?.name ?? 'Unknown',
-      }))
+      })),
     );
   }, []);
 
   useFocusEffect(
     useCallback(() => {
       loadAll();
-    }, [loadAll])
+    }, [loadAll]),
   );
 
   const username = profile?.username || '';
@@ -135,99 +136,106 @@ export default function ProfileScreen() {
         </Pressable>
       </View>
 
-      <ScrollView contentContainerStyle={styles.scrollContent}>
-        <View style={styles.profileCard}>
-          <View style={styles.avatarWrapper}>
-            <View style={[styles.avatarCircle, { backgroundColor: getAvatarColor(username || 'You') }]}>
-              {profile?.avatarUrl ? (
-                <Image source={{ uri: profile.avatarUrl }} style={StyleSheet.absoluteFill} />
-              ) : (
-                <Text style={styles.avatarInitials}>{getInitials(username || 'You')}</Text>
-              )}
-            </View>
-            <View style={styles.avatarBadge}>
-              <RankBadge rankName={currentRank.name} size={28} />
-            </View>
-          </View>
-
-          <Text style={styles.username}>{username}</Text>
-
-          <View style={styles.rankRow}>
-            <RankBadge rankName={currentRank.name} size={16} />
-            <Text style={styles.rankNameText}>{currentRank.name}</Text>
-            <Text style={styles.dotText}>·</Text>
-            <Text style={styles.ptsText}>{totalPoints} pts</Text>
-          </View>
-
-          <View style={styles.cardDivider} />
-
-          <View style={styles.statsRow}>
-            <View style={styles.statCol}>
-              <Text style={styles.statNumber}>{stats.gradeCount}</Text>
-              <Text style={styles.statLabel}>GRADES</Text>
-            </View>
-            <View style={styles.statDividerV} />
-            <View style={styles.statCol}>
-              <Text style={styles.statNumber}>{stats.average.toFixed(1)}</Text>
-              <Text style={styles.statLabel}>AVERAGE</Text>
-            </View>
-            <View style={styles.statDividerV} />
-            <View style={styles.statCol}>
-              <Text style={styles.statNumber}>{stats.friendCount}</Text>
-              <Text style={styles.statLabel}>FRIENDS</Text>
-            </View>
-          </View>
+      {!profile ? (
+        <View style={[styles.scrollContent, { gap: 16 }]}>
+          <Skeleton height={200} />
+          <SkeletonRows count={3} height={72} />
         </View>
-
-        <View style={styles.progressCard}>
-          <View style={styles.progressTopRow}>
-            <View style={styles.progressLeft}>
-              <RankBadge rankName={currentRank.name} size={40} />
-              <View>
-                <Text style={styles.progressRankName}>{currentRank.name}</Text>
-                <Text style={styles.progressPts}>{totalPoints} pts</Text>
+      ) : (
+        <ScrollView contentContainerStyle={styles.scrollContent}>
+          <View style={styles.profileCard}>
+            <View style={styles.avatarWrapper}>
+              <View style={[styles.avatarCircle, { backgroundColor: getAvatarColor(username || 'You') }]}>
+                {profile?.avatarUrl ? (
+                  <Image source={{ uri: profile.avatarUrl }} style={StyleSheet.absoluteFill} />
+                ) : (
+                  <Text style={styles.avatarInitials}>{getInitials(username || 'You')}</Text>
+                )}
+              </View>
+              <View style={styles.avatarBadge}>
+                <RankBadge rankName={currentRank.name} size={28} />
               </View>
             </View>
 
-            <View style={styles.progressRight}>
-              <Text style={styles.progressToNext}>
-                {nextRank ? `${nextRank.pointsRequired - totalPoints} pts to next rank` : 'Max rank'}
+            <Text style={styles.username}>{username}</Text>
+
+            <View style={styles.rankRow}>
+              <RankBadge rankName={currentRank.name} size={16} />
+              <Text style={styles.rankNameText}>{currentRank.name}</Text>
+              <Text style={styles.dotText}>·</Text>
+              <Text style={styles.ptsText}>{totalPoints} pts</Text>
+            </View>
+
+            <View style={styles.cardDivider} />
+
+            <View style={styles.statsRow}>
+              <View style={styles.statCol}>
+                <Text style={styles.statNumber}>{stats.gradeCount}</Text>
+                <Text style={styles.statLabel}>GRADES</Text>
+              </View>
+              <View style={styles.statDividerV} />
+              <View style={styles.statCol}>
+                <Text style={styles.statNumber}>{stats.average.toFixed(1)}</Text>
+                <Text style={styles.statLabel}>AVERAGE</Text>
+              </View>
+              <View style={styles.statDividerV} />
+              <View style={styles.statCol}>
+                <Text style={styles.statNumber}>{stats.friendCount}</Text>
+                <Text style={styles.statLabel}>FRIENDS</Text>
+              </View>
+            </View>
+          </View>
+
+          <View style={styles.progressCard}>
+            <View style={styles.progressTopRow}>
+              <View style={styles.progressLeft}>
+                <RankBadge rankName={currentRank.name} size={40} />
+                <View>
+                  <Text style={styles.progressRankName}>{currentRank.name}</Text>
+                  <Text style={styles.progressPts}>{totalPoints} pts</Text>
+                </View>
+              </View>
+
+              <View style={styles.progressRight}>
+                <Text style={styles.progressToNext}>
+                  {nextRank ? `${nextRank.pointsRequired - totalPoints} pts to next rank` : 'Max rank'}
+                </Text>
+                {nextRank ? <Text style={styles.progressNextName}>{nextRank.name}</Text> : null}
+              </View>
+            </View>
+
+            <View style={styles.progressTrack}>
+              <View style={[styles.progressFill, { width: `${progressPercent}%` }]} />
+            </View>
+
+            <View style={styles.progressFooterRow}>
+              <Text style={styles.progressFooterText}>
+                {totalPoints} / {nextRank ? nextRank.pointsRequired : currentRank.pointsRequired} pts
               </Text>
-              {nextRank ? <Text style={styles.progressNextName}>{nextRank.name}</Text> : null}
+              <Text style={styles.progressFooterText}>{Math.round(progressPercent)}%</Text>
             </View>
           </View>
 
-          <View style={styles.progressTrack}>
-            <View style={[styles.progressFill, { width: `${progressPercent}%` }]} />
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>Recent Grades</Text>
+            <Pressable onPress={() => router.push('/(tabs)/grades')}>
+              <Text style={styles.seeAll}>See all</Text>
+            </Pressable>
           </View>
 
-          <View style={styles.progressFooterRow}>
-            <Text style={styles.progressFooterText}>
-              {totalPoints} / {nextRank ? nextRank.pointsRequired : currentRank.pointsRequired} pts
-            </Text>
-            <Text style={styles.progressFooterText}>{Math.round(progressPercent)}%</Text>
-          </View>
-        </View>
-
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Recent Grades</Text>
-          <Pressable onPress={() => router.push('/(tabs)/grades')}>
-            <Text style={styles.seeAll}>See all</Text>
-          </Pressable>
-        </View>
-
-        {recentGrades.map((item) => (
-          <View key={item.id} style={styles.gradeCard}>
-            <View>
-              <Text style={styles.gradeSubject}>{item.subjectName}</Text>
-              <Text style={styles.gradeDate}>{formatShortDate(item.createdAt)}</Text>
+          {recentGrades.map((item) => (
+            <View key={item.id} style={styles.gradeCard}>
+              <View>
+                <Text style={styles.gradeSubject}>{item.subjectName}</Text>
+                <Text style={styles.gradeDate}>{formatShortDate(item.createdAt)}</Text>
+              </View>
+              <View style={[styles.gradeCircle, { borderColor: GRADE_COLORS[item.grade] }]}>
+                <Text style={[styles.gradeNumber, { color: GRADE_COLORS[item.grade] }]}>{item.grade}</Text>
+              </View>
             </View>
-            <View style={[styles.gradeCircle, { borderColor: GRADE_COLORS[item.grade] }]}>
-              <Text style={[styles.gradeNumber, { color: GRADE_COLORS[item.grade] }]}>{item.grade}</Text>
-            </View>
-          </View>
-        ))}
-      </ScrollView>
+          ))}
+        </ScrollView>
+      )}
 
       <SettingsSheet
         visible={settingsVisible}

@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { Platform } from 'react-native';
 import { ErrorBoundary as RouterErrorBoundary, type ErrorBoundaryProps, Stack, useRouter } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
+import { DarkTheme, ThemeProvider } from '@react-navigation/native';
 import {
   useFonts,
   Inter_400Regular,
@@ -11,6 +12,7 @@ import {
   Inter_800ExtraBold,
 } from '@expo-google-fonts/inter';
 
+import { colors } from '../constants/colors';
 import { supabase } from '../lib/supabase';
 import { addNotificationListeners, cancelLegacyReminder, registerForPushNotifications } from '../lib/notifications';
 import { registerServiceWorker } from '../lib/webPush';
@@ -20,6 +22,18 @@ import { AddGradeSheetProvider } from '../lib/addGradeSheetContext';
 import { NotificationsSheetProvider, useNotificationsSheet } from '../lib/notificationsSheetContext';
 
 SplashScreen.preventAutoHideAsync();
+
+// Without a theme React Navigation paints every screen light gray, which flashes white while a screen loads.
+const THEME = {
+  ...DarkTheme,
+  colors: {
+    ...DarkTheme.colors,
+    background: colors.background,
+    card: colors.navy,
+    border: colors.border,
+    primary: colors.primary,
+  },
+};
 installErrorReporting();
 
 /** A screen crashed while rendering: report it, then show Expo Router's standard error screen. */
@@ -115,18 +129,20 @@ export default function RootLayout() {
   }
 
   return (
-    <NotificationsSheetProvider>
-      <AddGradeSheetProvider>
-        <NotificationsRouter />
-        <Stack screenOptions={{ headerShown: false }}>
-          <Stack.Screen name="(auth)" />
-          <Stack.Screen name="(onboarding)" />
-          <Stack.Screen name="(tabs)" />
-          <Stack.Screen name="subject/[id]" />
-          <Stack.Screen name="edit-profile" options={{ presentation: 'modal' }} />
-        </Stack>
-        <DialogHost />
-      </AddGradeSheetProvider>
-    </NotificationsSheetProvider>
+    <ThemeProvider value={THEME}>
+      <NotificationsSheetProvider>
+        <AddGradeSheetProvider>
+          <NotificationsRouter />
+          <Stack screenOptions={{ headerShown: false }}>
+            <Stack.Screen name="(auth)" />
+            <Stack.Screen name="(onboarding)" />
+            <Stack.Screen name="(tabs)" />
+            <Stack.Screen name="subject/[id]" />
+            <Stack.Screen name="edit-profile" options={{ presentation: 'modal' }} />
+          </Stack>
+          <DialogHost />
+        </AddGradeSheetProvider>
+      </NotificationsSheetProvider>
+    </ThemeProvider>
   );
 }

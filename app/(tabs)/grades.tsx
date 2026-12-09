@@ -9,6 +9,7 @@ import { average, tierColorForAverage, weeklyTrend } from '../../lib/gradeStats'
 import { formatLastUpdated } from '../../lib/time';
 import { useAddGradeSheet } from '../../lib/addGradeSheetContext';
 import { TrendBadge } from '../../components/TrendBadge';
+import { Skeleton, SkeletonRows } from '../../components/Skeleton';
 import { ChevronRightIcon, PlusIcon } from '../../components/icons';
 
 interface SubjectSummary {
@@ -96,7 +97,13 @@ export default function GradesScreen() {
         </Pressable>
       </View>
 
-      {isEmpty ? (
+      {loading && subjects.length === 0 ? (
+        <View style={styles.listContent}>
+          <Skeleton height={170} style={styles.averageCard} />
+          <View style={styles.sectionHeader} />
+          <SkeletonRows count={4} height={76} />
+        </View>
+      ) : isEmpty ? (
         <View style={styles.emptyState}>
           <Text style={styles.emptyTitle}>No grades yet</Text>
           <Text style={styles.emptySubtitle}>Tap + to add your first grade</Text>
