@@ -177,7 +177,8 @@ export function AddGradeSheet({ visible, onClose, onSaved }: AddGradeSheetProps)
       onClose();
     } catch (error) {
       setSaving(false);
-      setErrorMessage(error instanceof Error ? error.message : 'Something went wrong. Please try again.');
+      // Supabase errors are plain objects, not Error instances; both carry a message.
+      setErrorMessage((error as { message?: string } | null)?.message || 'Something went wrong. Please try again.');
     }
   }
 
