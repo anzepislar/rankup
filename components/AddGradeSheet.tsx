@@ -17,6 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '../constants/colors';
 import { getRankGlowColor } from '../constants/ranks';
 import { supabase } from '../lib/supabase';
+import { logError } from '../lib/telemetry';
 import { formatShortDate } from '../lib/time';
 import { GradeShareCardProps } from './GradeShareCard';
 import { RankUpCelebrationProps } from './RankUpCelebration';
@@ -176,6 +177,7 @@ export function AddGradeSheet({ visible, onClose, onSaved }: AddGradeSheetProps)
       );
       onClose();
     } catch (error) {
+      logError(error, 'add grade');
       setSaving(false);
       // Supabase errors are plain objects, not Error instances; both carry a message.
       setErrorMessage((error as { message?: string } | null)?.message || 'Something went wrong. Please try again.');

@@ -55,6 +55,10 @@
           background-color: #1a1f2e;
           box-shadow: 0 0 40px rgba(0, 0, 0, 0.5);
         }
+        /* The admin dashboard (app/admin.tsx) is for desktop and uses the full width. */
+        html.admin-wide #root {
+          max-width: none;
+        }
       }
       /* Installed app (no browser bars): with the translucent status bar, iOS makes 100% one status bar
          shorter than the screen, leaving an empty strip at the bottom. 100vh is the full screen here. */

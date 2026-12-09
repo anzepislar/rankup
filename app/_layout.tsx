@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Platform } from 'react-native';
-import { Stack, useRouter } from 'expo-router';
+import { ErrorBoundary as RouterErrorBoundary, type ErrorBoundaryProps, Stack, useRouter } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import {
   useFonts,
@@ -14,11 +14,22 @@ import {
 import { supabase } from '../lib/supabase';
 import { addNotificationListeners, cancelLegacyReminder, registerForPushNotifications } from '../lib/notifications';
 import { registerServiceWorker } from '../lib/webPush';
+import { installErrorReporting, logError, useHeartbeat } from '../lib/telemetry';
 import { DialogHost } from '../lib/dialog';
 import { AddGradeSheetProvider } from '../lib/addGradeSheetContext';
 import { NotificationsSheetProvider, useNotificationsSheet } from '../lib/notificationsSheetContext';
 
 SplashScreen.preventAutoHideAsync();
+installErrorReporting();
+
+/** A screen crashed while rendering: report it, then show Expo Router's standard error screen. */
+export function ErrorBoundary(props: ErrorBoundaryProps) {
+  useEffect(() => {
+    logError(props.error, 'render');
+  }, [props.error]);
+
+  return <RouterErrorBoundary {...props} />;
+}
 
 async function isNotificationsEnabledForUser(userId: string): Promise<boolean> {
   const { data: profileData } = await supabase
@@ -84,6 +95,8 @@ export default function RootLayout() {
     Inter_700Bold,
     Inter_800ExtraBold,
   });
+
+  useHeartbeat();
 
   useEffect(() => {
     if (Platform.OS === 'web') {
