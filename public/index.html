@@ -43,6 +43,19 @@
       body {
         background: transparent;
       }
+      /* Desktop / tablet: show the app as a centred phone-width column instead of stretching it. */
+      @media (min-width: 600px) {
+        html {
+          background: #0d111c;
+        }
+        #root {
+          width: 100%;
+          max-width: 480px;
+          margin: 0 auto;
+          background-color: #1a1f2e;
+          box-shadow: 0 0 40px rgba(0, 0, 0, 0.5);
+        }
+      }
       /* Installed app (no browser bars): with the translucent status bar, iOS makes 100% one status bar
          shorter than the screen, leaving an empty strip at the bottom. 100vh is the full screen here. */
       @media (display-mode: standalone) {

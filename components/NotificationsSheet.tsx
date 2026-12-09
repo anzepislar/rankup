@@ -174,6 +174,9 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0, 0, 0, 0.8)',
   },
   sheet: {
+    width: '100%',
+    maxWidth: 480,
+    alignSelf: 'center',
     maxHeight: '80%',
     backgroundColor: colors.card,
     borderTopLeftRadius: 24,

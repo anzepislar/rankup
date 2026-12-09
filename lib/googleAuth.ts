@@ -19,7 +19,7 @@ type GoogleAuthResult =
 
 const GENERIC_ERROR: GoogleAuthResult = { status: 'error', message: 'Something went wrong. Please try again.' };
 
-async function createSessionFromUrl(url: string) {
+export async function createSessionFromUrl(url: string) {
   // Supabase returns tokens in the hash; merge it with the query string.
   const parsed = new URL(url, 'https://phony.example');
   const params = new URLSearchParams(parsed.search);

@@ -16,6 +16,7 @@ import { useRouter } from 'expo-router';
 import { colors } from '../../constants/colors';
 import { supabase } from '../../lib/supabase';
 import { signInWithGoogle } from '../../lib/googleAuth';
+import { requestPasswordReset } from '../../lib/passwordReset';
 import {
   ChevronLeftIcon,
   EyeIcon,
@@ -49,6 +50,16 @@ export default function LoginScreen() {
     }
 
     router.replace('/(tabs)/home');
+  }
+
+  async function handleForgotPassword() {
+    if (!email.trim()) {
+      setErrorMessage('Enter your email above, then tap "Forgot password?".');
+      return;
+    }
+
+    setErrorMessage(null);
+    await requestPasswordReset(email);
   }
 
   async function handleGooglePress() {
@@ -138,7 +149,9 @@ export default function LoginScreen() {
             </Pressable>
           </View>
 
-          <Text style={styles.forgotPassword}>Forgot password?</Text>
+          <Pressable style={styles.forgotPasswordButton} onPress={handleForgotPassword} hitSlop={8}>
+            <Text style={styles.forgotPassword}>Forgot password?</Text>
+          </Pressable>
 
           <Pressable
             style={[styles.primaryButton, loading && styles.primaryButtonDisabled]}
@@ -263,8 +276,10 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: colors.textPrimary,
   },
-  forgotPassword: {
+  forgotPasswordButton: {
     alignSelf: 'flex-end',
+  },
+  forgotPassword: {
     fontFamily: 'Inter_600SemiBold',
     fontSize: 12,
     color: colors.primary,

@@ -13,6 +13,7 @@ import {
 import { useRouter } from 'expo-router';
 
 import { colors } from '../constants/colors';
+import { requestPasswordReset } from '../lib/passwordReset';
 import { supabase } from '../lib/supabase';
 import { confirmAction, DialogHost, showMessage } from '../lib/dialog';
 import {
@@ -118,23 +119,13 @@ export function SettingsSheet({
     router.push('/edit-profile');
   }
 
-  async function sendPasswordReset(email: string) {
-    const { error } = await supabase.auth.resetPasswordForEmail(email);
-
-    if (error) {
-      showMessage('Error', error.message);
-    } else {
-      showMessage('Check your email', 'A password reset link has been sent.');
-    }
-  }
-
   async function handleChangePassword() {
     if (!userEmail) {
       return;
     }
 
     if (await confirmAction('Reset Password', `Send a password reset link to ${userEmail}?`, 'Send')) {
-      await sendPasswordReset(userEmail);
+      await requestPasswordReset(userEmail);
     }
   }
 
@@ -231,6 +222,9 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0, 0, 0, 0.8)',
   },
   sheet: {
+    width: '100%',
+    maxWidth: 480,
+    alignSelf: 'center',
     backgroundColor: colors.card,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
