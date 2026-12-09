@@ -3,7 +3,6 @@ import * as WebBrowser from 'expo-web-browser';
 import { makeRedirectUri } from 'expo-auth-session';
 
 import { supabase } from './supabase';
-import { RANKS } from '../constants/ranks';
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -52,19 +51,8 @@ async function resolvePostAuthDestination(
 ): Promise<'/(onboarding)/profile-setup' | '/(tabs)/home'> {
   const { data: profile } = await supabase.from('profiles').select('username').eq('id', userId).maybeSingle();
 
-  if (!profile) {
-    await supabase.from('profiles').insert({
-      id: userId,
-      username: '',
-      is_public: true,
-      total_points: 0,
-      rank: RANKS[0].name,
-    });
-
-    return '/(onboarding)/profile-setup';
-  }
-
-  if (!profile.username) {
+  // The profile row is created by a database trigger on signup.
+  if (!profile?.username) {
     return '/(onboarding)/profile-setup';
   }
 

@@ -15,9 +15,8 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { colors } from '../constants/colors';
-import { getPointsForGrade, getRankForPoints, getRankGlowColor } from '../constants/ranks';
+import { getRankGlowColor } from '../constants/ranks';
 import { supabase } from '../lib/supabase';
-import { average } from '../lib/gradeStats';
 import { formatShortDate } from '../lib/time';
 import { GradeShareCardProps } from './GradeShareCard';
 import { RankUpCelebrationProps } from './RankUpCelebration';
@@ -135,76 +134,21 @@ export function AddGradeSheet({ visible, onClose, onSaved }: AddGradeSheetProps)
     setErrorMessage(null);
 
     try {
-      const existing = subjects.find((subject) => subject.name.toLowerCase() === trimmedSubject.toLowerCase());
-      let subjectId: string;
-
-      if (existing) {
-        subjectId = existing.id;
-      } else {
-        const { data: newSubject, error: subjectError } = await supabase
-          .from('subjects')
-          .insert({ user_id: userId, name: trimmedSubject })
-          .select('id')
-          .single();
-
-        if (subjectError || !newSubject) {
-          throw subjectError ?? new Error('Something went wrong. Please try again.');
-        }
-
-        subjectId = newSubject.id;
-      }
-
-      const pointsEarned = getPointsForGrade(selectedGrade);
-
-      const { error: gradeError } = await supabase.from('grades').insert({
-        user_id: userId,
-        subject_id: subjectId,
-        grade: selectedGrade,
-        points_earned: pointsEarned,
-        note: note.trim() || null,
+      const { data: result, error: saveError } = await supabase.rpc('add_grade', {
+        p_subject: trimmedSubject,
+        p_grade: selectedGrade,
+        p_note: note.trim() || null,
       });
 
-      if (gradeError) {
-        throw gradeError;
+      if (saveError || !result) {
+        throw saveError ?? new Error('Something went wrong. Please try again.');
       }
 
-      const { error: feedError } = await supabase.from('feed').insert({
-        user_id: userId,
-        subject: trimmedSubject,
-        grade: selectedGrade,
-        points: pointsEarned,
-      });
-
-      if (feedError) {
-        throw feedError;
-      }
-
-      const { data: profileData, error: profileFetchError } = await supabase
-        .from('profiles')
-        .select('total_points')
-        .eq('id', userId)
-        .maybeSingle();
-
-      if (profileFetchError) {
-        throw profileFetchError;
-      }
-
-      const previousTotalPoints = profileData?.total_points ?? 0;
-      const previousRank = getRankForPoints(previousTotalPoints);
-      const newTotalPoints = previousTotalPoints + pointsEarned;
-      const newRank = getRankForPoints(newTotalPoints);
-
-      const { error: updateError } = await supabase
-        .from('profiles')
-        .update({ total_points: newTotalPoints, rank: newRank.name })
-        .eq('id', userId);
-
-      if (updateError) {
-        throw updateError;
-      }
-
-      const { data: allGrades } = await supabase.from('grades').select('grade').eq('user_id', userId);
-      const newAverage = average(allGrades ?? []);
+      const previousRank = { name: result.previous_rank as string };
+      const newRank = { name: result.new_rank as string };
+      const pointsEarned = result.points_earned as number;
+      const newTotalPoints = result.total_points as number;
+      const newAverage = (result.average as number | null) ?? 0;
 
       const rankUpData: RankUpData | null =
         previousRank.name !== newRank.name

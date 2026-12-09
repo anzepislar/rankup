@@ -14,7 +14,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 
 import { colors } from '../../constants/colors';
-import { RANKS } from '../../constants/ranks';
 import { supabase } from '../../lib/supabase';
 import { signInWithGoogle } from '../../lib/googleAuth';
 import {
@@ -74,7 +73,7 @@ export default function SignupScreen() {
 
     setLoading(true);
 
-    const { data, error } = await supabase.auth.signUp({ email, password });
+    const { error } = await supabase.auth.signUp({ email, password });
 
     if (error) {
       setLoading(false);
@@ -82,24 +81,7 @@ export default function SignupScreen() {
       return;
     }
 
-    const userId = data.user?.id;
-
-    if (userId) {
-      const { error: profileError } = await supabase.from('profiles').insert({
-        id: userId,
-        username: '',
-        is_public: true,
-        total_points: 0,
-        rank: RANKS[0].name,
-      });
-
-      if (profileError) {
-        setLoading(false);
-        setGeneralError(profileError.message);
-        return;
-      }
-    }
-
+    // The profile row is created by a database trigger on signup.
     setLoading(false);
     router.replace('/(onboarding)/profile-setup');
   }
